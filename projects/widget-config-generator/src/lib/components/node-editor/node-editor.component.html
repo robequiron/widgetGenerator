@@ -1,0 +1,177 @@
+<div class="wg-editor">
+  <header class="wg-editor__header">
+    <i class="wg-editor__icon" [ngClass]="node.icon ?? 'pi pi-circle'"></i>
+    <div class="wg-editor__titles">
+      <h2>{{ node.label }}</h2>
+      <code class="wg-editor__path">{{ node.key }}</code>
+    </div>
+  </header>
+
+  <p class="wg-editor__desc" *ngIf="description">{{ description }}</p>
+
+  <!-- Propiedades simples (object y primitive) -->
+  <form *ngIf="fields.length" [formGroup]="form" class="wg-form">
+    <div class="wg-field" *ngFor="let f of fields; trackBy: trackField">
+      <label [for]="fieldId(f)">
+        {{ f.label }}<span *ngIf="f.required" class="wg-req" title="Obligatorio">*</span>
+      </label>
+
+      <ng-container [ngSwitch]="f.control">
+        <p-dropdown
+          *ngSwitchCase="'select'"
+          [inputId]="fieldId(f)"
+          [formControlName]="f.key"
+          [options]="f.options ?? []"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="!f.required"
+          placeholder="Selecciona…"
+          appendTo="body"></p-dropdown>
+
+        <p-inputSwitch *ngSwitchCase="'boolean'" [inputId]="fieldId(f)" [formControlName]="f.key"></p-inputSwitch>
+
+        <p-inputNumber
+          *ngSwitchCase="'integer'"
+          [inputId]="fieldId(f)"
+          [formControlName]="f.key"
+          [useGrouping]="false"
+          [maxFractionDigits]="0"
+          [min]="$any(f.schema.minimum)"
+          [max]="$any(f.schema.maximum)"
+          [showButtons]="true"></p-inputNumber>
+
+        <p-inputNumber
+          *ngSwitchCase="'number'"
+          [inputId]="fieldId(f)"
+          [formControlName]="f.key"
+          mode="decimal"
+          [maxFractionDigits]="10"
+          [min]="$any(f.schema.minimum)"
+          [max]="$any(f.schema.maximum)"></p-inputNumber>
+
+        <textarea
+          *ngSwitchCase="'textarea'"
+          pInputTextarea
+          [id]="fieldId(f)"
+          [formControlName]="f.key"
+          [autoResize]="true"
+          rows="3"
+          [placeholder]="f.placeholder ?? ''"></textarea>
+
+        <div *ngSwitchCase="'fhirpath'" class="p-inputgroup wg-fhirpath">
+          <input
+            pInputText
+            [id]="fieldId(f)"
+            [formControlName]="f.key"
+            [placeholder]="f.placeholder ?? ''"
+            spellcheck="false"
+            autocomplete="off" />
+          <button
+            pButton
+            type="button"
+            icon="pi pi-play"
+            [disabled]="!fhirPathEvaluatorEnabled"
+            [pTooltip]="fhirPathEvaluatorEnabled ? 'Abrir evaluador FHIRPath' : 'Evaluador FHIRPath (pendiente)'"
+            tooltipPosition="left"
+            [attr.aria-label]="'Evaluar ' + f.label"
+            (click)="openFhirPathEvaluator(f)"></button>
+        </div>
+
+        <!-- Clave de traducción: vinculada a i18n.<idioma>.<clave> -->
+        <div *ngSwitchCase="'translationKey'" class="wg-i18n">
+          <span class="p-input-icon-left wg-i18n__key">
+            <i class="pi pi-globe"></i>
+            <input
+              pInputText
+              [id]="fieldId(f)"
+              [formControlName]="f.key"
+              [placeholder]="f.placeholder ?? 'label.clave'"
+              [attr.list]="datalistId(f)"
+              spellcheck="false"
+              autocomplete="off" />
+          </span>
+          <datalist [id]="datalistId(f)">
+            <option *ngFor="let k of existingTranslationKeys(f)" [value]="k"></option>
+          </datalist>
+
+          <div class="wg-i18n__langs" *ngIf="translationKeyOf(f); else noKey">
+            <div
+              class="wg-i18n__lang"
+              *ngFor="let lang of i18nLangs(f)"
+              [class.wg-i18n__lang--missing]="!translationOf(f, lang.code)">
+              <span class="wg-i18n__code" [title]="lang.label">{{ lang.code }}</span>
+              <input
+                pInputText
+                class="p-inputtext-sm"
+                [value]="translationOf(f, lang.code) ?? ''"
+                [placeholder]="'Traducción en ' + lang.label"
+                (change)="setTranslation(f, lang.code, $any($event.target).value)" />
+              <i
+                class="pi"
+                [ngClass]="translationOf(f, lang.code) ? 'pi-check' : 'pi-exclamation-triangle'"
+                [pTooltip]="translationOf(f, lang.code) ? 'Traducida' : 'Falta la traducción'"></i>
+            </div>
+            <small class="wg-i18n__warn" *ngIf="missingLangs(f).length">
+              Falta en: {{ missingLangs(f).join(', ') }}
+            </small>
+          </div>
+          <ng-template #noKey>
+            <small class="wg-hint" *ngIf="!i18nLangs(f).length">
+              No hay idiomas definidos en el esquema para «{{ f.schema['x-ui']?.i18nPath ?? 'i18n' }}».
+            </small>
+          </ng-template>
+        </div>
+
+        <input *ngSwitchCase="'const'" pInputText [id]="fieldId(f)" [formControlName]="f.key" />
+
+        <input
+          *ngSwitchDefault
+          pInputText
+          [id]="fieldId(f)"
+          [formControlName]="f.key"
+          [placeholder]="f.placeholder ?? ''" />
+      </ng-container>
+
+      <small class="p-error" *ngIf="errorText(f) as error">{{ error }}</small>
+      <small class="wg-hint" *ngIf="f.description">{{ f.description }}</small>
+    </div>
+  </form>
+
+  <!-- Mapa propiedad-valor -->
+  <wg-key-value-editor
+    *ngIf="kind === 'keyValue'"
+    [value]="kvValue"
+    [keyLabel]="kvKeyLabel"
+    [valueLabel]="kvValueLabel"
+    [knownKeys]="kvKnown"
+    (valueChange)="onKvChange($event)"></wg-key-value-editor>
+
+  <!-- Hijos (secciones de un objeto o elementos de un array) -->
+  <section class="wg-children" *ngIf="kind === 'array' || node.children.length">
+    <div class="wg-children__head">
+      <h3>{{ kind === 'array' ? 'Elementos' : 'Secciones' }}</h3>
+      <ng-container *ngIf="kind === 'array'">
+        <button
+          *ngFor="let option of node.data.addOptions"
+          pButton
+          type="button"
+          icon="pi pi-plus"
+          class="p-button-sm"
+          [label]="addLabel(option)"
+          (click)="add.emit({ node: node, option: option })"></button>
+      </ng-container>
+    </div>
+
+    <ul class="wg-children__list" *ngIf="node.children.length">
+      <li *ngFor="let child of node.children; trackBy: trackNode">
+        <button type="button" class="wg-child" (click)="selectChild.emit(child)">
+          <i [ngClass]="child.icon ?? 'pi pi-circle'"></i>
+          <span>{{ child.label }}</span>
+          <i class="pi pi-angle-right"></i>
+        </button>
+      </li>
+    </ul>
+
+    <p class="wg-empty" *ngIf="kind === 'array' && !node.children.length">Todavía no hay elementos.</p>
+  </section>
+</div>

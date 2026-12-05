@@ -1,0 +1,65 @@
+@use 'tokens' as *;
+
+// Panel izquierdo: árbol de configuración
+
+.wg-tree {
+  &.p-tree {
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .p-treenode-label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  // Buscador fijo arriba al hacer scroll. Sin tocar padding ni márgenes:
+  // el tema posiciona la lupa en absoluto respecto a este contenedor.
+  // La sombra del color de fondo tapa los nodos que pasan por detrás.
+  .p-tree-filter-container {
+    @include sticky-top;
+    box-shadow: 0 (-$panel-padding) 0 $surface-card, 0 0.5rem 0 $surface-card;
+  }
+}
+
+.wg-node {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+
+  &__label {
+    @include ellipsis;
+  }
+
+  &__actions {
+    display: inline-flex;
+    flex-shrink: 0;
+    @include icon-button(1.75rem);
+  }
+
+  // La papelera solo aparece al pasar el ratón o con el nodo seleccionado
+  &__remove {
+    opacity: 0;
+    transition: opacity 0.15s;
+
+    .p-treenode-content:hover &,
+    .p-treenode-content.p-highlight & {
+      opacity: 1;
+    }
+
+    @media (hover: none) {
+      opacity: 1;
+    }
+  }
+}
+
+// Nodo con errores de validación
+.p-treenode.wg-node--error > .p-treenode-content .wg-node__label {
+  color: $danger;
+
+  &::after {
+    content: ' \2022';
+  }
+}

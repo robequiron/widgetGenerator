@@ -1,0 +1,335 @@
+import { FieldControl, FieldDef } from '../models/field.model';
+import { JsonSchema, JsonSchemaType } from '../models/schema.model';
+import { JsonPath, NodeKind } from '../models/tree.model';
+import { pathToKey } from './json-path';
+
+function clone<T>(value: T): T {
+  return value === undefined ? value : JSON.parse(JSON.stringify(value));
+}
+
+/** Resuelve un $ref local ("#/$defs/column"). */
+export function resolveRef(root: JsonSchema, ref: string): JsonSchema {
+  if (!ref.startsWith('#')) {
+    throw new Error(`Solo se admiten $ref locales al esquema: ${ref}`);
+  }
+  const parts = ref
+    .slice(1)
+    .split('/')
+    .filter(Boolean)
+    .map(p => decodeURIComponent(p).replace(/~1/g, '/').replace(/~0/g, '~'));
+  let current: unknown = root;
+  for (const part of parts) {
+    current = (current as Record<string, unknown> | undefined)?.[part];
+    if (current === undefined) {
+      throw new Error(`No se encuentra ${ref} en el esquema`);
+    }
+  }
+  return current as JsonSchema;
+}
+
+/**
+ * Sigue los $ref y mezcla las palabras clave hermanas, de modo que
+ * { "$ref": "#/$defs/keyValueMap", "x-ui": { "label": "Criteria share" } }
+ * hereda la definición y sobrescribe solo la etiqueta.
+ */
+export function resolveSchema(root: JsonSchema, schema: JsonSchema, depth = 0): JsonSchema {
+  if (!schema.$ref) {
+    return schema;
+  }
+  if (depth > 32) {
+    throw new Error(`Referencia circular en ${schema.$ref}`);
+  }
+  const { $ref, ...siblings } = schema;
+  const target = resolveSchema(root, resolveRef(root, $ref), depth + 1);
+  return {
+    ...target,
+    ...siblings,
+    'x-ui': { ...(target['x-ui'] ?? {}), ...(siblings['x-ui'] ?? {}) }
+  };
+}
+
+export function primaryType(schema: JsonSchema): JsonSchemaType | undefined {
+  if (Array.isArray(schema.type)) {
+    return schema.type.find(t => t !== 'null');
+  }
+  return schema.type;
+}
+
+export function kindOf(schema: JsonSchema): NodeKind {
+  if (schema['x-ui']?.widget === 'keyValue') {
+    return 'keyValue';
+  }
+  const type = primaryType(schema);
+  if (type === 'array') {
+    return 'array';
+  }
+  if (type === 'object' || schema.properties) {
+    return !schema.properties && schema.additionalProperties ? 'keyValue' : 'object';
+  }
+  return 'primitive';
+}
+
+export function labelOf(schema: JsonSchema, fallback: string): string {
+  return schema['x-ui']?.label ?? schema.title ?? fallback;
+}
+
+/** Propiedades resueltas en el orden de x-ui.order (y si no, en el del esquema). */
+export function orderedProperties(root: JsonSchema, schema: JsonSchema): [string, JsonSchema][] {
+  return Object.entries(schema.properties ?? {})
+    .map(([key, prop], index) => ({ key, prop: resolveSchema(root, prop), index }))
+    .filter(({ prop }) => !prop['x-ui']?.hidden)
+    .sort((a, b) => (a.prop['x-ui']?.order ?? 1e6 + a.index) - (b.prop['x-ui']?.order ?? 1e6 + b.index))
+    .map(({ key, prop }) => [key, prop]);
+}
+
+/** Tipos de elemento que admite un array (más de uno si items usa oneOf). */
+export function itemOptions(root: JsonSchema, arraySchema: JsonSchema): JsonSchema[] {
+  if (!arraySchema.items) {
+    return [{ type: 'string' }];
+  }
+  const items = resolveSchema(root, arraySchema.items);
+  return items.oneOf ? items.oneOf.map(o => resolveSchema(root, o)) : [items];
+}
+
+/**
+ * Elige la opción de un oneOf que corresponde a un valor:
+ * 1. por tipo (un array va con la opción array; un objeto, con una opción objeto)
+ * 2. entre objetos, comparando sus propiedades "const" (p. ej. "type": "text") con el valor
+ */
+export function matchOption(options: JsonSchema[], value: unknown): JsonSchema {
+  if (options.length <= 1) {
+    return options[0];
+  }
+  const valueKind = Array.isArray(value)
+    ? 'array'
+    : value !== null && typeof value === 'object'
+      ? 'object'
+      : 'primitive';
+  const sameKind = options.filter(option => {
+    const kind = kindOf(option);
+    if (valueKind === 'object') {
+      return kind === 'object' || kind === 'keyValue';
+    }
+    return kind === valueKind;
+  });
+  const candidates = sameKind.length ? sameKind : options;
+  if (candidates.length === 1 || valueKind !== 'object') {
+    return candidates[0];
+  }
+  const record = value as Record<string, unknown>;
+  const match = candidates.find(option => {
+    const consts = Object.entries(option.properties ?? {}).filter(([, p]) => 'const' in p);
+    return consts.length > 0 && consts.every(([k, p]) => record[k] === p.const);
+  });
+  return match ?? candidates[0];
+}
+
+/** Valor inicial de un nodo: const > default > estructura vacía. */
+export function createDefault(root: JsonSchema, schema: JsonSchema): unknown {
+  const s = resolveSchema(root, schema);
+  if ('const' in s) {
+    return clone(s.const);
+  }
+  if (s.default !== undefined) {
+    return clone(s.default);
+  }
+  switch (kindOf(s)) {
+    case 'keyValue':
+      return {};
+    case 'array':
+      return [];
+    case 'object': {
+      const out: Record<string, unknown> = {};
+      for (const [key, prop] of Object.entries(s.properties ?? {})) {
+        const value = createDefault(root, prop);
+        if (value !== undefined) {
+          out[key] = value;
+        }
+      }
+      return out;
+    }
+    default:
+      return undefined;
+  }
+}
+
+export function fieldDefFor(key: string, schema: JsonSchema, required: boolean): FieldDef {
+  const ui = schema['x-ui'] ?? {};
+  const type = primaryType(schema);
+  let control: FieldControl;
+  if ('const' in schema) {
+    control = 'const';
+  } else if (Array.isArray(schema.enum)) {
+    control = 'select';
+  } else if (type === 'boolean') {
+    control = 'boolean';
+  } else if (type === 'integer') {
+    control = 'integer';
+  } else if (type === 'number') {
+    control = 'number';
+  } else if (ui.widget === 'fhirpath') {
+    control = 'fhirpath';
+  } else if (ui.widget === 'translationKey') {
+    control = 'translationKey';
+  } else if (ui.widget === 'textarea') {
+    control = 'textarea';
+  } else {
+    control = 'text';
+  }
+  return {
+    key,
+    label: labelOf(schema, key),
+    description: schema.description,
+    placeholder: ui.placeholder,
+    control,
+    options: schema.enum?.map(value => ({ value, label: ui.enumLabels?.[String(value)] ?? String(value) })),
+    required,
+    schema
+  };
+}
+
+/** Campos del formulario de un objeto: sus propiedades simples (no objetos, arrays ni mapas). */
+export function fieldDefs(root: JsonSchema, objectSchema: JsonSchema): FieldDef[] {
+  const required = objectSchema.required ?? [];
+  return orderedProperties(root, objectSchema)
+    .filter(([, prop]) => kindOf(prop) === 'primitive')
+    .map(([key, prop]) => fieldDefFor(key, prop, required.includes(key)));
+}
+
+/** Propiedades que son nodos del árbol: objetos, arrays y mapas propiedad-valor. */
+export function childProperties(root: JsonSchema, objectSchema: JsonSchema): [string, JsonSchema][] {
+  return orderedProperties(root, objectSchema).filter(([, prop]) => kindOf(prop) !== 'primitive');
+}
+
+/**
+ * Devuelve el valor con las propiedades en el mismo orden que en el esquema
+ * (las que no estén en el esquema van al final), recorriendo objetos y arrays.
+ * Así una propiedad que desaparece al vaciarse vuelve a su sitio al rellenarse.
+ */
+export function orderBySchema(root: JsonSchema, schema: JsonSchema, value: unknown): unknown {
+  const s = resolveSchema(root, schema);
+  const kind = kindOf(s);
+  if (kind === 'array' && Array.isArray(value)) {
+    const options = itemOptions(root, s);
+    return value.map(item => orderBySchema(root, matchOption(options, item), item));
+  }
+  if (kind !== 'object' || value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return value;
+  }
+  const record = value as Record<string, unknown>;
+  const props = s.properties ?? {};
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(props)) {
+    if (key in record) {
+      out[key] = orderBySchema(root, props[key], record[key]);
+    }
+  }
+  for (const key of Object.keys(record)) {
+    if (!(key in out)) {
+      out[key] = record[key];
+    }
+  }
+  return out;
+}
+
+/**
+ * Texto del botón "+" de un array. x-ui.addLabel solo se usa cuando el array
+ * tiene un único tipo de elemento; con oneOf se nombra el tipo concreto.
+ */
+export function addButtonLabel(root: JsonSchema, arraySchema: JsonSchema, optionLabel: string): string {
+  const single = itemOptions(root, arraySchema).length === 1;
+  const custom = arraySchema['x-ui']?.addLabel;
+  return single && custom ? custom : `Añadir ${optionLabel.toLowerCase()}`;
+}
+
+/**
+ * ¿Cumple el valor la condición de un `if`? Se admiten las formas habituales:
+ * `required` y, por propiedad, `const`, `enum` o un objeto con más condiciones.
+ */
+export function matchesCondition(root: JsonSchema, condition: JsonSchema, value: unknown): boolean {
+  const c = resolveSchema(root, condition);
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  if ((c.required ?? []).some(key => !(key in record))) {
+    return false;
+  }
+  return Object.entries(c.properties ?? {}).every(([key, prop]) => {
+    const p = resolveSchema(root, prop);
+    const v = record[key];
+    if (v === undefined) {
+      return true;
+    }
+    if ('const' in p && v !== p.const) {
+      return false;
+    }
+    if (Array.isArray(p.enum) && !p.enum.includes(v)) {
+      return false;
+    }
+    if (p.properties) {
+      return matchesCondition(root, p, v);
+    }
+    return true;
+  });
+}
+
+/** Rutas (claves "#/...") que un `then` prohíbe con `"propiedad": false`. */
+function collectForbidden(root: JsonSchema, schema: JsonSchema, path: JsonPath, out: Set<string>): void {
+  const s = resolveSchema(root, schema);
+  for (const [key, prop] of Object.entries(s.properties ?? {})) {
+    if ((prop as unknown) === false) {
+      out.add(pathToKey([...path, key]));
+    } else if (prop && typeof prop === 'object') {
+      collectForbidden(root, prop, [...path, key], out);
+    }
+  }
+}
+
+/**
+ * Propiedades prohibidas por las reglas condicionales del esquema
+ * (if/then/else, sueltas o dentro de allOf) para el valor actual.
+ * Ej.: si name es "oh-widget-wc-vital-signs" → { "#/config/columns" }.
+ */
+export function forbiddenKeys(root: JsonSchema, value: unknown): Set<string> {
+  const out = new Set<string>();
+  const visit = (schema: JsonSchema, val: unknown, path: JsonPath): void => {
+    const s = resolveSchema(root, schema);
+    const rules = [s, ...(s.allOf ?? []).map(rule => resolveSchema(root, rule))];
+    for (const rule of rules) {
+      if (!rule.if) continue;
+      const branch = matchesCondition(root, rule.if, val) ? rule.then : rule.else;
+      if (branch) {
+        collectForbidden(root, branch, path, out);
+      }
+    }
+    if (kindOf(s) === 'object' && val && typeof val === 'object' && !Array.isArray(val)) {
+      for (const [key, prop] of Object.entries(s.properties ?? {})) {
+        if ((prop as unknown) !== false) {
+          visit(prop, (val as Record<string, unknown>)[key], [...path, key]);
+        }
+      }
+    }
+  };
+  visit(root, value, []);
+  return out;
+}
+
+export interface I18nLanguage {
+  /** Código del idioma: nombre de la propiedad (p. ej. "es"). */
+  code: string;
+  label: string;
+}
+
+/** Idiomas disponibles: las propiedades del objeto de traducciones en el esquema. */
+export function i18nLanguages(root: JsonSchema, i18nPath: string): I18nLanguage[] {
+  let schema: JsonSchema | undefined = resolveSchema(root, root);
+  for (const segment of i18nPath.split('.').filter(Boolean)) {
+    const prop: JsonSchema | undefined = schema?.properties?.[segment];
+    schema = prop ? resolveSchema(root, prop) : undefined;
+  }
+  return Object.entries(schema?.properties ?? {}).map(([code, prop]) => ({
+    code,
+    label: labelOf(resolveSchema(root, prop), code)
+  }));
+}

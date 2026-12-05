@@ -1,0 +1,268 @@
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  OnDestroy,
+  OnInit,
+  Output,
+  SimpleChanges,
+  ViewEncapsulation
+} from '@angular/core';
+import { Subscription, debounceTime, filter, map } from 'rxjs';
+import { pathToKey, removeKeys, ROOT_KEY } from '../../core/json-path';
+import { createDefault, forbiddenKeys } from '../../core/schema-utils';
+import { buildTree, indexTree, nearestNodeKey, nodeKeysForErrors } from '../../core/tree-builder';
+import { FhirPathEvaluateRequest, ValidationIssue } from '../../models/field.model';
+import { JsonSchema } from '../../models/schema.model';
+import { AddRequest, ConfigTreeNode } from '../../models/tree.model';
+import { SchemaValidationService } from '../../services/schema-validation.service';
+import { WidgetConfigStore } from '../../services/widget-config.store';
+
+/**
+ * Generador completo: barra superior, árbol (izquierda), JSON (centro) y edición (derecha).
+ * Todo se deriva del esquema JSON que recibe por @Input.
+ */
+@Component({
+  selector: 'wg-widget-generator',
+  templateUrl: './widget-generator.component.html',
+  styleUrls: ['./widget-generator.component.scss'],
+  encapsulation: ViewEncapsulation.None,
+  providers: [WidgetConfigStore]
+})
+export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
+  @Input() schema!: JsonSchema;
+  /** JSON de partida (p. ej. una configuración existente). Si no se pasa, se crea con los valores por defecto. */
+  @Input() initialConfig?: unknown;
+  @Input() title = 'Generador de widgets';
+  /**
+   * Clave de localStorage donde se guarda la configuración en cada cambio.
+   * Al abrir el generador se recupera de ahí (salvo que se pase initialConfig).
+   * Sin clave no se guarda nada.
+   */
+  @Input() storageKey?: string;
+
+  @Output() readonly configChange = new EventEmitter<unknown>();
+  @Output() readonly issuesChange = new EventEmitter<ValidationIssue[]>();
+  /**
+   * Se emite al pulsar el botón de un campo FHIRPath. Si nadie se suscribe,
+   * el botón aparece desactivado. Para guardar una expresión: request.apply(nueva).
+   */
+  @Output() readonly fhirPathEvaluate = new EventEmitter<FhirPathEvaluateRequest>();
+
+  get fhirPathEvaluatorEnabled(): boolean {
+    return this.fhirPathEvaluate.observed;
+  }
+
+  tree: ConfigTreeNode[] = [];
+  selectedNode: ConfigTreeNode | null = null;
+  issues: ValidationIssue[] = [];
+  /** JSON de salida (sin las propiedades prohibidas por reglas if/then): visor, copiar, guardar. */
+  config: unknown;
+  /** Punteros con error ("#/config/columns/0"), para marcarlos en el visor. */
+  errorPointers = new Set<string>();
+  copied = false;
+  /** Hora del último guardado en localStorage (null si no se ha guardado). */
+  savedAt: Date | null = null;
+  /** Si al abrir se recuperó una configuración guardada. */
+  restored = false;
+
+  private index = new Map<string, ConfigTreeNode>();
+
+  private selectedKey: string | null = ROOT_KEY;
+  private readonly expandedKeys = new Set<string>([ROOT_KEY]);
+  private firstBuild = true;
+  private sub?: Subscription;
+  private saveSub?: Subscription;
+
+  constructor(readonly store: WidgetConfigStore, private readonly validation: SchemaValidationService) {}
+
+  get json(): string {
+    return JSON.stringify(this.config, null, 2);
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if ((changes['schema'] || changes['initialConfig']) && this.schema) {
+      const saved = this.initialConfig === undefined ? this.loadSaved() : undefined;
+      this.restored = saved !== undefined;
+      this.store.init(this.schema, this.initialConfig ?? saved);
+    }
+  }
+
+  ngOnInit(): void {
+    this.sub = this.store.config$
+      .pipe(filter(config => config !== undefined))
+      .subscribe(config => this.rebuild(config));
+
+    // Guardado en localStorage, agrupando los cambios seguidos (p. ej. al escribir).
+    this.saveSub = this.store.config$
+      .pipe(
+        filter(config => config !== undefined),
+        debounceTime(300),
+        map(config => this.toOutput(config))
+      )
+      .subscribe(config => this.persist(config));
+  }
+
+  ngOnDestroy(): void {
+    this.sub?.unsubscribe();
+    this.saveSub?.unsubscribe();
+  }
+
+  /** Empieza una configuración nueva con los valores por defecto y borra la guardada. */
+  newConfig(): void {
+    if (!window.confirm('¿Empezar una configuración nueva? Se perderá la actual.')) {
+      return;
+    }
+    this.removeSaved();
+    this.restored = false;
+    this.selectedKey = ROOT_KEY;
+    this.store.init(this.schema);
+  }
+
+  onSelect(node: ConfigTreeNode): void {
+    this.selectedKey = node.key;
+    this.selectedNode = node;
+    // Al navegar desde el panel derecho, se despliega el camino en el árbol.
+    let key = node.key;
+    while (key !== ROOT_KEY) {
+      key = key.slice(0, key.lastIndexOf('/')) || ROOT_KEY;
+      this.expandedKeys.add(key);
+    }
+    this.applyExpansion();
+  }
+
+  /** Selección desde el visor JSON o la lista de errores: va al nodo del árbol más cercano. */
+  onSelectKey(key: string): void {
+    const node = this.index.get(nearestNodeKey(key, new Set(this.index.keys())));
+    if (node) {
+      this.onSelect(node);
+    }
+  }
+
+  onExpandedChange(event: { key: string; expanded: boolean }): void {
+    if (event.expanded) {
+      this.expandedKeys.add(event.key);
+    } else {
+      this.expandedKeys.delete(event.key);
+    }
+  }
+
+  onAdd({ node, option }: AddRequest): void {
+    const path = node.data.path;
+    const item = createDefault(this.store.schema, option.schema);
+    const index = (this.store.get<unknown[]>(path) ?? []).length;
+    this.expandedKeys.add(node.key);
+    this.selectedKey = pathToKey([...path, index]);
+    this.store.addItem(path, item);
+  }
+
+  onRemove(node: ConfigTreeNode): void {
+    const parentPath = node.data.path.slice(0, -1);
+    this.selectedKey = pathToKey(parentPath);
+    this.store.remove(node.data.path);
+  }
+
+  copyJson(): void {
+    navigator.clipboard?.writeText(this.json).then(() => {
+      this.copied = true;
+      setTimeout(() => (this.copied = false), 1500);
+    });
+  }
+
+  downloadJson(): void {
+    const blob = new Blob([this.json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'widget-config.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private loadSaved(): unknown {
+    if (!this.storageKey) {
+      return undefined;
+    }
+    try {
+      const raw = localStorage.getItem(this.storageKey);
+      return raw ? JSON.parse(raw) : undefined;
+    } catch {
+      // JSON corrupto o localStorage no disponible: se empieza de cero.
+      return undefined;
+    }
+  }
+
+  private persist(config: unknown): void {
+    if (!this.storageKey) {
+      return;
+    }
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(config));
+      this.savedAt = new Date();
+    } catch {
+      // Sin espacio o navegación privada: se sigue trabajando sin guardar.
+      this.savedAt = null;
+    }
+  }
+
+  private removeSaved(): void {
+    if (!this.storageKey) {
+      return;
+    }
+    try {
+      localStorage.removeItem(this.storageKey);
+    } catch {
+      /* nada que hacer */
+    }
+  }
+
+  /** JSON de salida: el modelo sin las propiedades que prohíben las reglas if/then. */
+  private toOutput(config: unknown): unknown {
+    return removeKeys(config, forbiddenKeys(this.store.schema, config));
+  }
+
+  private rebuild(config: unknown): void {
+    // Reglas condicionales del esquema (p. ej. vital-signs no admite columns):
+    // lo prohibido se oculta del árbol y del formulario y no sale en el JSON.
+    const hidden = forbiddenKeys(this.store.schema, config);
+    this.store.hidden = hidden;
+    const output = removeKeys(config, hidden);
+
+    const tree = buildTree(this.store.schema, config, hidden);
+    const index = indexTree(tree);
+
+    if (this.firstBuild) {
+      tree[0]?.children.forEach(child => this.expandedKeys.add(child.key));
+      this.firstBuild = false;
+    }
+
+    this.issues = this.validation.validate(this.store.schema, output);
+    this.errorPointers = new Set(this.issues.map(issue => ROOT_KEY + issue.instancePath));
+    const errorKeys = nodeKeysForErrors(
+      this.issues.map(issue => issue.instancePath),
+      new Set(index.keys())
+    );
+    index.forEach((node, key) => {
+      if (errorKeys.has(key)) {
+        node.styleClass = 'wg-node--error';
+      }
+    });
+
+    this.tree = tree;
+    this.index = index;
+    this.config = output;
+    this.applyExpansion(index);
+    // Si el nodo seleccionado acaba de ocultarse, se pasa al más cercano.
+    this.selectedNode = this.selectedKey
+      ? index.get(this.selectedKey) ?? index.get(nearestNodeKey(this.selectedKey, new Set(index.keys()))) ?? null
+      : null;
+
+    this.configChange.emit(output);
+    this.issuesChange.emit(this.issues);
+  }
+
+  private applyExpansion(index = this.index): void {
+    index.forEach((node, key) => (node.expanded = this.expandedKeys.has(key)));
+  }
+}

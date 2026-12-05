@@ -1,0 +1,99 @@
+<div class="wg-shell">
+  <header class="wg-toolbar">
+    <span class="wg-toolbar__title"><i class="pi pi-sliders-h"></i>{{ title }}</span>
+    <span class="wg-toolbar__spacer"></span>
+    <span class="wg-saved" *ngIf="storageKey && savedAt" title="Guardado en este navegador (localStorage)">
+      <i class="pi pi-save"></i>Guardado {{ savedAt | date: 'HH:mm:ss' }}
+    </span>
+    <span class="wg-status" [class.wg-status--error]="issues.length">
+      <i class="pi" [ngClass]="issues.length ? 'pi-exclamation-triangle' : 'pi-check-circle'"></i>
+      {{ issues.length ? issues.length + (issues.length === 1 ? ' error' : ' errores') : 'Configuración válida' }}
+    </span>
+    <button
+      pButton
+      type="button"
+      icon="pi pi-file"
+      label="Nueva"
+      class="p-button-sm p-button-outlined"
+      pTooltip="Empezar una configuración nueva"
+      tooltipPosition="bottom"
+      (click)="newConfig()"></button>
+  </header>
+
+  <div class="wg-body">
+    <p-splitter [panelSizes]="[25, 40, 35]" [minSizes]="[15, 20, 20]" styleClass="wg-splitter">
+      <!-- Izquierda: árbol -->
+      <ng-template pTemplate>
+        <div class="wg-panel">
+          <wg-config-tree
+            [nodes]="tree"
+            [selection]="selectedNode"
+            (nodeSelect)="onSelect($event)"
+            (add)="onAdd($event)"
+            (remove)="onRemove($event)"
+            (expandedChange)="onExpandedChange($event)"></wg-config-tree>
+        </div>
+      </ng-template>
+
+      <!-- Centro: JSON generado -->
+      <ng-template pTemplate>
+        <div class="wg-panel wg-panel--json">
+          <div class="wg-json-head">
+            <span class="wg-json-head__title"><i class="pi pi-code"></i>JSON</span>
+            <span class="wg-toolbar__spacer"></span>
+            <button pButton type="button" icon="pi pi-plus-circle" class="p-button-text p-button-sm p-button-rounded"
+              pTooltip="Expandir todo" tooltipPosition="bottom" (click)="viewer.expandAll()"></button>
+            <button pButton type="button" icon="pi pi-minus-circle" class="p-button-text p-button-sm p-button-rounded"
+              pTooltip="Contraer todo" tooltipPosition="bottom" (click)="viewer.collapseAll()"></button>
+            <button pButton type="button" class="p-button-text p-button-sm p-button-rounded"
+              [icon]="copied ? 'pi pi-check' : 'pi pi-copy'" [pTooltip]="copied ? 'Copiado' : 'Copiar'"
+              tooltipPosition="bottom" (click)="copyJson()"></button>
+            <button pButton type="button" icon="pi pi-download" class="p-button-text p-button-sm p-button-rounded"
+              pTooltip="Descargar" tooltipPosition="bottom" (click)="downloadJson()"></button>
+          </div>
+
+          <details class="wg-issues" *ngIf="issues.length">
+            <summary>{{ issues.length === 1 ? '1 error de validación' : issues.length + ' errores de validación' }}</summary>
+            <ul>
+              <li *ngFor="let issue of issues">
+                <button type="button" class="wg-issues__link" (click)="onSelectKey('#' + issue.instancePath)">
+                  <code>{{ issue.instancePath || '(raíz)' }}</code>
+                </button>
+                {{ issue.message }}
+              </li>
+            </ul>
+          </details>
+
+          <div class="wg-json-body">
+            <wg-json-viewer
+              #viewer
+              [value]="config"
+              [selectedKey]="selectedNode?.key ?? null"
+              [errorPointers]="errorPointers"
+              (keySelect)="onSelectKey($event)"></wg-json-viewer>
+          </div>
+        </div>
+      </ng-template>
+
+      <!-- Derecha: edición del nodo seleccionado -->
+      <ng-template pTemplate>
+        <div class="wg-panel">
+          <wg-node-editor
+            *ngIf="selectedNode; else noSelection"
+            [node]="selectedNode"
+            [nodeKey]="selectedNode.key"
+            [fhirPathEvaluatorEnabled]="fhirPathEvaluatorEnabled"
+            (fhirPathEvaluate)="fhirPathEvaluate.emit($event)"
+            (add)="onAdd($event)"
+            (selectChild)="onSelect($event)"></wg-node-editor>
+          <ng-template #noSelection>
+            <div class="wg-placeholder">
+              <i class="pi pi-arrow-left"></i>
+              <p>Selecciona un nodo del árbol para editarlo.</p>
+            </div>
+          </ng-template>
+        </div>
+      </ng-template>
+    </p-splitter>
+  </div>
+</div>

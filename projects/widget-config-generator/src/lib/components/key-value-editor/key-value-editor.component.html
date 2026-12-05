@@ -1,0 +1,76 @@
+<div class="wg-kv">
+  <!-- Propiedades ya definidas en el esquema que aún no están añadidas -->
+  <div class="wg-kv__known" *ngIf="pendingKnownKeys.length">
+    <span class="wg-kv__known-title">Predefinidos:</span>
+    <button
+      *ngFor="let k of pendingKnownKeys"
+      pButton
+      type="button"
+      icon="pi pi-plus"
+      class="p-button-sm p-button-outlined p-button-rounded"
+      [label]="k.key"
+      [pTooltip]="(k.description ?? k.key) + ' (' + k.type + ')'"
+      tooltipPosition="top"
+      (click)="addKnown(k)"></button>
+  </div>
+
+  <div class="wg-kv__head" *ngIf="rows.length">
+    <span>{{ keyLabel }}</span>
+    <span>{{ valueLabel }}</span>
+    <span></span>
+  </div>
+
+  <div class="wg-kv__row" *ngFor="let row of rows.controls; let i = index" [formGroup]="row">
+    <input
+      pInputText
+      formControlName="key"
+      [placeholder]="keyLabel"
+      [attr.list]="listId"
+      [title]="knownFor(row)?.description ?? ''"
+      [class.wg-kv__key--known]="!!knownFor(row)"
+      [class.ng-invalid]="isDuplicate(row) || isEmptyKey(row)"
+      [class.ng-dirty]="isDuplicate(row) || isEmptyKey(row)" />
+
+    <div *ngIf="isBoolean(row); else textValue" class="wg-kv__switch">
+      <p-inputSwitch formControlName="value"></p-inputSwitch>
+      <span>{{ row.controls.value.value ? 'true' : 'false' }}</span>
+    </div>
+    <ng-template #textValue>
+      <input
+        pInputText
+        formControlName="value"
+        [placeholder]="valueLabel"
+        [attr.list]="knownFor(row)?.options ? valueListId(i) : null" />
+      <datalist *ngIf="knownFor(row)?.options as options" [id]="valueListId(i)">
+        <option *ngFor="let o of options" [value]="o"></option>
+      </datalist>
+    </ng-template>
+
+    <button
+      pButton
+      type="button"
+      icon="pi pi-trash"
+      class="p-button-rounded p-button-text p-button-danger"
+      pTooltip="Quitar"
+      (click)="removeRow(i)"></button>
+  </div>
+
+  <!-- Sugerencias de nombres conocidos al escribir la propiedad -->
+  <datalist [id]="listId">
+    <option *ngFor="let k of knownKeys" [value]="k.key">{{ k.description ?? '' }}</option>
+  </datalist>
+
+  <p class="wg-empty" *ngIf="!rows.length">Sin pares todavía.</p>
+
+  <small class="p-error wg-kv__msg" *ngIf="duplicateKeys.length">
+    Nombres repetidos: {{ duplicateKeys.join(', ') }}. No se guardan los cambios hasta corregirlo.
+  </small>
+
+  <button
+    pButton
+    type="button"
+    icon="pi pi-plus"
+    label="Añadir par"
+    class="p-button-sm p-button-outlined wg-kv__add"
+    (click)="addRow()"></button>
+</div>

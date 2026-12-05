@@ -1,0 +1,37 @@
+<p-tree
+  [value]="$any(nodes)"
+  selectionMode="single"
+  [selection]="selection"
+  [filter]="true"
+  filterPlaceholder="Buscar en la configuración"
+  emptyMessage="Sin esquema cargado"
+  styleClass="wg-tree"
+  (onNodeSelect)="onSelect($event.node)"
+  (onNodeExpand)="onToggle($event.node, true)"
+  (onNodeCollapse)="onToggle($event.node, false)">
+  <ng-template let-node pTemplate="default">
+    <div class="wg-node">
+      <span class="wg-node__label" [title]="node.label">{{ node.label }}</span>
+      <span class="wg-node__actions">
+        <button
+          *ngIf="node.data.kind === 'array'"
+          pButton
+          type="button"
+          icon="pi pi-plus"
+          class="p-button-rounded p-button-text p-button-sm wg-node__add"
+          [pTooltip]="addTooltip(node)"
+          (click)="onAddClick($event, node)"></button>
+        <button
+          *ngIf="node.data.removable"
+          pButton
+          type="button"
+          icon="pi pi-trash"
+          class="p-button-rounded p-button-text p-button-danger p-button-sm wg-node__remove"
+          pTooltip="Eliminar"
+          (click)="onRemoveClick($event, node)"></button>
+      </span>
+    </div>
+  </ng-template>
+</p-tree>
+
+<p-menu #addMenu [popup]="true" [model]="menuItems" appendTo="body"></p-menu>

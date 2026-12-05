@@ -1,0 +1,8 @@
+// Estilos de toda la librería (ViewEncapsulation.None, todo con prefijo wg-).
+// Cada zona de la interfaz está en su parcial de lib/styles; los colores y
+// mixins comunes, en lib/styles/_tokens.scss.
+
+@use '../../styles/layout';
+@use '../../styles/tree';
+@use '../../styles/editor';
+@use '../../styles/json';

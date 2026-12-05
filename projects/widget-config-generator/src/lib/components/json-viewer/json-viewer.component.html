@@ -1,0 +1,60 @@
+<div class="wg-jv" *ngIf="root; else emptyTpl">
+  <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: root }"></ng-container>
+</div>
+
+<ng-template #emptyTpl>
+  <p class="wg-empty">Sin datos.</p>
+</ng-template>
+
+<ng-template #nodeTpl let-node>
+  <div
+    class="wg-jv__block"
+    [class.wg-jv__block--selected]="isSelected(node)"
+    [attr.data-pointer]="node.pointer">
+    <!-- Línea de apertura (o la línea completa si es primitivo / está plegado / está vacío) -->
+    <div class="wg-jv__line" [class.wg-jv__line--error]="hasError(node)" [style.padding-left.rem]="node.depth * 1.1">
+      <button
+        *ngIf="node.kind !== 'primitive' && node.count > 0; else spacer"
+        type="button"
+        class="wg-jv__toggle"
+        [attr.aria-expanded]="isExpanded(node)"
+        [attr.aria-label]="isExpanded(node) ? 'Contraer' : 'Expandir'"
+        (click)="toggle(node)">
+        <i class="pi" [ngClass]="isExpanded(node) ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
+      </button>
+      <ng-template #spacer><span class="wg-jv__spacer"></span></ng-template>
+
+      <span *ngIf="node.index !== null" class="wg-jv__index">{{ node.index }}</span>
+      <ng-container *ngIf="node.name !== null">
+        <span class="wg-jv__key" title="Seleccionar en el árbol" (click)="keySelect.emit(node.pointer)">"{{ node.name }}"</span><span class="wg-jv__punct">: </span>
+      </ng-container>
+
+      <ng-container [ngSwitch]="node.kind">
+        <ng-container *ngSwitchCase="'primitive'">
+          <span [ngClass]="node.cssClass">{{ node.display }}</span><span class="wg-jv__punct" *ngIf="!node.last">,</span>
+        </ng-container>
+        <ng-container *ngSwitchDefault>
+          <span class="wg-jv__punct" (click)="node.depth > 0 && keySelect.emit(node.pointer)">{{ open(node) }}</span>
+          <ng-container *ngIf="node.count === 0">
+            <span class="wg-jv__punct">{{ close(node) }}</span><span class="wg-jv__punct" *ngIf="!node.last">,</span>
+          </ng-container>
+          <ng-container *ngIf="node.count > 0 && !isExpanded(node)">
+            <button type="button" class="wg-jv__summary" (click)="toggle(node)">{{ summary(node) }}</button>
+            <span class="wg-jv__punct">{{ close(node) }}</span><span class="wg-jv__punct" *ngIf="!node.last">,</span>
+          </ng-container>
+        </ng-container>
+      </ng-container>
+    </div>
+
+    <!-- Hijos y cierre -->
+    <ng-container *ngIf="node.kind !== 'primitive' && node.count > 0 && isExpanded(node)">
+      <ng-container *ngFor="let child of node.children; trackBy: trackNode">
+        <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: child }"></ng-container>
+      </ng-container>
+      <div class="wg-jv__line" [style.padding-left.rem]="node.depth * 1.1">
+        <span class="wg-jv__spacer"></span>
+        <span class="wg-jv__punct">{{ close(node) }}</span><span class="wg-jv__punct" *ngIf="!node.last">,</span>
+      </div>
+    </ng-container>
+  </div>
+</ng-template>

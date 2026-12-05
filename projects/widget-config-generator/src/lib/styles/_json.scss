@@ -1,0 +1,165 @@
+@use 'tokens' as *;
+
+// Panel central: JSON generado
+
+.wg-panel--json {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.wg-json-head {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.35rem 0.5rem 0.35rem 0.85rem;
+  border-bottom: $border;
+  @include icon-button(2rem);
+
+  &__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+}
+
+.wg-json-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.5rem 0;
+}
+
+// Lista desplegable de errores de validación
+.wg-issues {
+  margin: 0.5rem $panel-padding 0;
+  padding: 0.5rem $panel-padding;
+  border-left: 4px solid $danger-soft;
+  background: $danger-bg;
+  border-radius: $radius;
+  font-size: 0.85rem;
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: $danger-strong;
+  }
+
+  ul {
+    margin: 0.5rem 0 0;
+    padding-left: 1.2rem;
+  }
+
+  &__link {
+    @include reset-button;
+    text-decoration: underline;
+  }
+}
+
+// Visor JSON (wg-json-viewer)
+.wg-jv {
+  font-family: $font-mono;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  white-space: nowrap;
+  min-width: max-content;
+
+  &__block--selected {
+    background: $highlight-bg;
+    box-shadow: inset 3px 0 0 $primary;
+  }
+
+  &__line {
+    display: flex;
+    align-items: center;
+    padding-right: 1rem;
+    margin-left: 0.5rem;
+
+    &:hover {
+      background: var(--surface-hover, rgba(0, 0, 0, 0.04));
+    }
+
+    &--error {
+      text-decoration: underline wavy $danger-soft;
+      text-underline-offset: 3px;
+    }
+  }
+
+  &__toggle,
+  &__spacer {
+    flex: 0 0 1.1rem;
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  &__toggle {
+    @include reset-button;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: $text-secondary;
+
+    .pi {
+      font-size: 0.65rem;
+    }
+  }
+
+  &__index {
+    min-width: 1.4rem;
+    margin-right: 0.35rem;
+    color: var(--text-color-secondary, #9ca3af);
+    opacity: 0.7;
+    text-align: right;
+  }
+
+  // Resaltado de sintaxis
+  &__key {
+    color: $json-key;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__punct {
+    color: $text-secondary;
+  }
+
+  &__string {
+    color: $json-string;
+  }
+
+  &__number {
+    color: $json-number;
+  }
+
+  &__boolean {
+    color: $json-boolean;
+  }
+
+  &__null {
+    color: $text-secondary;
+    font-style: italic;
+  }
+
+  // Resumen de un bloque plegado: "{ 3 propiedades }"
+  &__summary {
+    @include reset-button;
+    margin: 0 0.25rem;
+    padding: 0 0.4rem;
+    border: $border;
+    border-radius: 999px;
+    background: $surface-ground;
+    color: $text-secondary;
+    font-size: 0.72rem;
+
+    &:hover {
+      border-color: $primary;
+      color: $primary;
+    }
+  }
+}
