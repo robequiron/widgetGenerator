@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "config": {
+      "type": "object",
+      "title": "Config",
+      "description": "Configuración principal del widget.",
+      "x-ui": {
+        "label": "Config",
+        "icon": "pi pi-cog"
+      },
+      "properties": {
+        "urlSearch": {
+          "type": "string",
+          "description": "URL tal cual, sin transformar.",
+          "x-ui": {
+            "label": "urlSearch",
+            "placeholder": "https://…"
+          }
+        },
+        "requestMethod": {
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST"
+          ],
+          "default": "GET",
+          "description": "Método de la petición HTTP.",
+          "x-ui": {
+            "label": "requestMethod"
+          }
+        },
+        "resourceType": {
+          "type": "string",
+          "description": "Tipo de recurso FHIR que se va a buscar.",
+          "x-ui": {
+            "label": "Resource type",
+            "placeholder": "Patient"
+          }
+        },
+        "criteriaSearch": {
+          "$ref": "utils.schema.json#/$defs/keyValueMap",
+          "description": "Criterios de búsqueda",
+          "x-ui": {
+            "label": "Criteria search",
+            "icon": "pi pi-filter"
+          }
+        },
+        "fhirpathParams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fhirpathParams"
+          },
+          "x-ui": {
+            "label": "FHIRPath params",
+            "icon": "pi pi-directions"
+          }
+        },
+        "fhirpathParamsInBody": {
+          "type": "boolean",
+          "default": false,
+          "description": "Si los parámetros FHIRPath se envían en el body de la petición.",
+          "x-ui": {
+            "label": "fhirpathParamInBody"
+          }
+        },
+        "propertyEntry": {
+          "type": "string",
+          "description": "Propiedad del recurso FHIR que contiene la lista de elementos.",
+          "x-ui": {
+            "label": "Property entry",
+            "placeholder": "entry"
+          }
+        },
+        "fhirpathEntry": {
+          "$ref": "utils.schema.json#/$defs/fhirPathExpression",
+          "description": "Expresión FHIRPath que obtiene la lista de elementos.",
+          "x-ui": {
+            "label": "FHIRPath entry"
+          }
+        },
+        "elementsPerPage": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5,
+          "x-ui": {
+            "label": "Elementos por página"
+          }
+        },
+        "elementsPerPageSearch": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5,
+          "x-ui": {
+            "label": "Elementos por página (share)"
+          }
+        },
+        "elementsPerPageByFront": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5,
+          "x-ui": {
+            "label": "Elementos por página (share)"
+          }
+        },
+        "sortFhirpath": {
+          "$ref": "utils.schema.json#/$defs/fhirPathExpression",
+          "description": "Expresión FHIRPath que obtiene el valor por el que se ordena la lista.",
+          "x-ui": {
+            "label": "FHIRPath sort"
+          }
+        },
+        "sortDesc": {
+          "type": "boolean",
+          "default": false,
+          "description": "Si el orden es descendente.",
+          "x-ui": {
+            "label": "sortDesc"
+          }
+        },
+        "hasScroll": {
+          "type": "boolean",
+          "default": false,
+          "description": "Si el widget tiene scroll.",
+          "x-ui": {
+            "label": "hasScroll"
+          }
+        },
+        "isActionSplitButton": {
+          "type": "boolean",
+          "default": false,
+          "description": "Tiene acciones de tipo split button.",
+          "x-ui": {
+            "label": "isActionSplitButton"
+          }
+        },
+        "defaultAction": {
+          "type": "boolean",
+          "default": false,
+          "description": "Acciones por defecto, que se ejecutan al hacer click en la fila.",
+          "x-ui": {
+            "label": "defaultAction"
+          }
+        },
+        "refreshTime": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 720000,
+          "x-ui": {
+            "label": "Tiempo de refresco"
+          }
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "columns.schema.json#/$defs/column"
+          },
+          "x-ui": {
+            "label": "Columnas",
+            "icon": "pi pi-table",
+            "addLabel": "Añadir columna"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "actions.schema.json#/$defs/action"
+          },
+          "x-ui": {
+            "label": "Acciones",
+            "icon": "pi pi-bolt",
+            "addLabel": "Añadir acción"
+          }
+        },
+        "actionTitle": {
+          "$ref": "actions.schema.json#/$defs/actionTitle"
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "filters.schema.json#/$defs/filter"
+          },
+          "x-ui": {
+            "label": "Filtros",
+            "icon": "pi pi-filter",
+            "addLabel": "Añadir filtro"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "sortFhirpath"
+            ]
+          },
+          "else": {
+            "properties": {
+              "sortDesc": false
+            }
+          }
+        }
+      ]
+    },
+    "fhirpathParams": {
+      "type": "object",
+      "title": "FhirpathParam",
+      "x-ui": {
+        "label": "FHIRPathParam",
+        "icon": "pi pi-directions"
+      },
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nombre del parámetro.",
+          "x-ui": {
+            "label": "Nombre",
+            "placeholder": "Nombre del parámetro"
+          }
+        },
+        "fhirpathData": {
+          "$ref": "utils.schema.json#/$defs/fhirPathExpression",
+          "description": "Expresión FHIRPath que obtiene el valor.",
+          "x-ui": {
+            "label": "FHIRPath"
+          }
+        }
+      }
+    }
+  }
+}

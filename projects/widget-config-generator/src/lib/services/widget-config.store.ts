@@ -25,6 +25,12 @@ export class WidgetConfigStore {
    */
   hidden = new Set<string>();
 
+  /**
+   * Propiedades obligatorias ahora mismo por las reglas if/then del esquema
+   * (claves "#/..."). Las calcula el generador; el formulario les pone el asterisco.
+   */
+  requiredByRule = new Set<string>();
+
   readonly config$ = this.state.asObservable();
 
   get schema(): JsonSchema {

@@ -1,0 +1,75 @@
+<div class="fpe">
+  <!-- Expresión -->
+  <label class="fpe__label" for="fpe-expression">Expresión FHIRPath</label>
+  <textarea
+    id="fpe-expression"
+    class="fpe__input fpe__input--expression"
+    rows="2"
+    spellcheck="false"
+    autocomplete="off"
+    placeholder="Patient.name.where(use = 'official').given.first()"
+    [value]="expression"
+    (input)="onExpressionInput($any($event.target).value)"
+    (keydown)="onExpressionKeydown($event)"></textarea>
+
+  <div class="fpe__grid">
+    <!-- Recurso -->
+    <section class="fpe__pane">
+      <div class="fpe__pane-head">
+        <span class="fpe__label">Recurso (JSON)</span>
+        <span class="fpe__meta" *ngIf="editingResource">editando</span>
+        <button
+          *ngIf="!editingResource"
+          type="button"
+          class="fpe__link"
+          (click)="resourceViewer.edit()">Editar</button>
+      </div>
+      <!-- El visor JSON de la librería json-viewer: lectura plegable y edición con validación -->
+      <div class="fpe__box">
+        <jv-json-viewer
+          #resourceViewer
+          [value]="currentResource"
+          [editable]="true"
+          [defaultDepth]="resourceDepth"
+          applyText="Aplicar"
+          emptyText="Sin recurso. Pulsa «Editar» para pegar uno."
+          (valueEdit)="onResourceEdit($event)"
+          (editingChange)="editingResource = $event"></jv-json-viewer>
+      </div>
+    </section>
+
+    <!-- Resultado -->
+    <section class="fpe__pane">
+      <div class="fpe__pane-head">
+        <span class="fpe__label">Resultado</span>
+        <span class="fpe__meta" *ngIf="evaluation && !evaluation.error">
+          {{ evaluation.result.length }} {{ evaluation.result.length === 1 ? 'elemento' : 'elementos' }}
+          · {{ evaluation.timeMs | number: '1.1-1' }} ms
+        </span>
+        <span class="fpe__meta" *ngIf="evaluating">evaluando…</span>
+      </div>
+
+      <div class="fpe__box">
+        <p class="fpe__notice fpe__notice--error" *ngIf="!engine">
+          No hay motor FHIRPath configurado. Proporciona uno con el token FHIRPATH_ENGINE.
+        </p>
+        <p class="fpe__notice" *ngIf="engine && !expression.trim()">Escribe una expresión para evaluarla.</p>
+        <p class="fpe__notice fpe__notice--error" *ngIf="evaluation?.error">{{ evaluation?.error }}</p>
+        <jv-json-viewer
+          *ngIf="evaluation && !evaluation.error"
+          [value]="evaluation.result"
+          [defaultDepth]="3"
+          emptyText="Sin resultados."></jv-json-viewer>
+      </div>
+    </section>
+  </div>
+
+  <div class="fpe__footer">
+    <span class="fpe__engine" *ngIf="engine?.name">Motor: {{ engine?.name }}</span>
+    <ng-container *ngIf="showActions">
+      <span class="fpe__hint">Ctrl/⌘ + Enter usa la expresión</span>
+      <button type="button" class="fpe__btn" (click)="cancel.emit()">{{ cancelText }}</button>
+      <button type="button" class="fpe__btn fpe__btn--primary" (click)="apply.emit(expression)">{{ applyText }}</button>
+    </ng-container>
+  </div>
+</div>

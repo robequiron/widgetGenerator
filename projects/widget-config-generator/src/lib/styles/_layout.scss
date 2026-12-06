@@ -106,3 +106,119 @@ wg-widget-generator {
   gap: 0.5rem;
   color: $text-secondary;
 }
+
+// ---------------------------------------------------------------------------
+// Paneles contraíbles
+//
+// El splitter de PrimeNG fija el ancho de cada panel con un flex-basis en línea.
+// Al contraer, se sobrescribe con !important y el centro se queda con el espacio
+// libre. Hijos del splitter: 1 árbol · 2 separador · 3 centro · 4 separador · 5 edición.
+// ---------------------------------------------------------------------------
+$rail-size: 2.25rem;
+
+.wg-body--tree-collapsed,
+.wg-body--editor-collapsed {
+  > p-splitter > .p-splitter {
+    > .p-splitter-panel {
+      flex-grow: 0;
+    }
+    > .p-splitter-panel:nth-child(3) {
+      flex-grow: 1;
+    }
+  }
+}
+
+.wg-body--tree-collapsed > p-splitter > .p-splitter {
+  > .p-splitter-panel:nth-child(1) {
+    flex: 0 0 $rail-size !important;
+  }
+  > .p-splitter-gutter:nth-child(2) {
+    display: none;
+  }
+}
+
+.wg-body--editor-collapsed > p-splitter > .p-splitter {
+  > .p-splitter-panel:nth-child(5) {
+    flex: 0 0 $rail-size !important;
+  }
+  > .p-splitter-gutter:nth-child(4) {
+    display: none;
+  }
+}
+
+// Panel lateral: cabecera fija + contenido con scroll; contraído, solo la franja.
+// Ojo: PrimeNG pinta cada panel del splitter con display:flex (fila), así que
+// el hijo no se estira solo a lo ancho; hay que darle width: 100%.
+.wg-side {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.35rem 0.35rem 0.35rem 0.85rem;
+    border-bottom: $border;
+    @include icon-button(2rem);
+  }
+
+  &__title {
+    @include ellipsis;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    font-size: 0.875rem;
+  }
+
+  > .wg-panel {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+
+  &__rail {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.75rem 0;
+    border: 0;
+    background: transparent;
+    color: $text-secondary;
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    span {
+      writing-mode: vertical-rl;
+    }
+
+    &:hover {
+      background: $surface-hover;
+      color: $primary;
+    }
+  }
+
+  &--right &__head {
+    flex-direction: row-reverse;
+    padding: 0.35rem 0.85rem 0.35rem 0.35rem;
+  }
+
+  &--collapsed {
+    > .wg-side__head,
+    > .wg-panel {
+      display: none;
+    }
+
+    > .wg-side__rail {
+      display: flex;
+    }
+  }
+}

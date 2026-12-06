@@ -1,0 +1,92 @@
+<!-- Modo edición: el JSON como texto -->
+<div class="jv-edit" *ngIf="editing; else viewTpl">
+  <textarea
+    class="jv-edit__area"
+    [class.jv-edit__area--error]="draftError"
+    [value]="draft"
+    [rows]="draftRows"
+    spellcheck="false"
+    autocomplete="off"
+    (input)="onDraftInput($any($event.target).value)"
+    (keydown)="onDraftKeydown($event)"></textarea>
+  <div class="jv-edit__bar">
+    <span class="jv-edit__status" [class.jv-edit__status--error]="draftError">
+      {{ draftError ?? 'JSON válido' }}
+    </span>
+    <span class="jv-edit__hint">Ctrl/⌘ + Enter aplica · Esc cancela</span>
+    <button type="button" class="jv-edit__btn" (click)="cancelEdit()">{{ cancelText }}</button>
+    <button
+      type="button"
+      class="jv-edit__btn jv-edit__btn--primary"
+      [disabled]="!!draftError"
+      (click)="applyEdit()">{{ applyText }}</button>
+  </div>
+</div>
+
+<!-- Modo lectura -->
+<ng-template #viewTpl>
+  <div class="jv" [class.jv--no-ln]="!showLineNumbers" *ngIf="root; else emptyTpl">
+    <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: root }"></ng-container>
+  </div>
+</ng-template>
+
+<ng-template #emptyTpl>
+  <p class="jv__empty">{{ emptyText }}</p>
+</ng-template>
+
+<ng-template #nodeTpl let-node>
+  <div
+    class="jv__block"
+    [class.jv__block--selected]="isSelected(node)"
+    [attr.data-pointer]="node.pointer">
+    <!-- Línea de apertura (o la línea completa si es primitivo / está plegado / está vacío) -->
+    <div class="jv__line" [class.jv__line--error]="hasError(node)">
+      <span class="jv__ln" *ngIf="showLineNumbers">{{ node.line }}</span>
+      <span class="jv__indent" [style.width.rem]="node.depth * 1.1"></span>
+      <button
+        *ngIf="node.kind !== 'primitive' && node.count > 0; else spacer"
+        type="button"
+        class="jv__toggle"
+        [attr.aria-expanded]="isExpanded(node)"
+        [attr.aria-label]="isExpanded(node) ? 'Contraer' : 'Expandir'"
+        (click)="toggle(node)">
+        <span class="jv__chevron" [class.jv__chevron--open]="isExpanded(node)"></span>
+      </button>
+      <ng-template #spacer><span class="jv__spacer"></span></ng-template>
+
+      <span *ngIf="node.index !== null" class="jv__index">{{ node.index }}</span>
+      <ng-container *ngIf="node.name !== null">
+        <span class="jv__key" [title]="keyTitle" (click)="keySelect.emit(node.pointer)">"{{ node.name }}"</span><span class="jv__punct">: </span>
+      </ng-container>
+
+      <ng-container [ngSwitch]="node.kind">
+        <ng-container *ngSwitchCase="'primitive'">
+          <span [ngClass]="node.cssClass">{{ node.display }}</span><span class="jv__punct" *ngIf="!node.last">,</span>
+        </ng-container>
+        <ng-container *ngSwitchDefault>
+          <span class="jv__punct" (click)="node.depth > 0 && keySelect.emit(node.pointer)">{{ open(node) }}</span>
+          <ng-container *ngIf="node.count === 0">
+            <span class="jv__punct">{{ close(node) }}</span><span class="jv__punct" *ngIf="!node.last">,</span>
+          </ng-container>
+          <ng-container *ngIf="node.count > 0 && !isExpanded(node)">
+            <button type="button" class="jv__summary" (click)="toggle(node)">{{ summary(node) }}</button>
+            <span class="jv__punct">{{ close(node) }}</span><span class="jv__punct" *ngIf="!node.last">,</span>
+          </ng-container>
+        </ng-container>
+      </ng-container>
+    </div>
+
+    <!-- Hijos y cierre -->
+    <ng-container *ngIf="node.kind !== 'primitive' && node.count > 0 && isExpanded(node)">
+      <ng-container *ngFor="let child of node.children; trackBy: trackNode">
+        <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: child }"></ng-container>
+      </ng-container>
+      <div class="jv__line">
+        <span class="jv__ln" *ngIf="showLineNumbers">{{ node.closeLine }}</span>
+        <span class="jv__indent" [style.width.rem]="node.depth * 1.1"></span>
+        <span class="jv__spacer"></span>
+        <span class="jv__punct">{{ close(node) }}</span><span class="jv__punct" *ngIf="!node.last">,</span>
+      </div>
+    </ng-container>
+  </div>
+</ng-template>

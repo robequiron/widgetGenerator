@@ -1,12 +1,23 @@
 import { HttpClient } from '@angular/common/http';
 import { Component } from '@angular/core';
-import { JsonSchema, ValidationIssue } from 'widget-config-generator';
+import {
+  FhirPathEvaluateRequest,
+  JsonSchema,
+  SchemaLoaderService,
+  ValidationIssue
+} from 'widget-config-generator';
 
 /**
- * El esquema se lee en tiempo de ejecución desde assets/schemas/widget.schema.json.
- * Al editarlo y guardar, ng serve recarga el navegador con el esquema nuevo (sin recompilar).
+ * El esquema se lee en tiempo de ejecución desde assets/schemas/: widget.schema.json
+ * y los ficheros a los que referencia. Al editar cualquiera y guardar, ng serve recarga
+ * el navegador con el esquema nuevo (sin recompilar).
  */
 const SCHEMA_URL = 'assets/schemas/widget.schema.json';
+
+/** Recurso de ejemplo para el evaluador FHIRPath. */
+const SAMPLE_RESOURCE_URL = 'assets/fhir/patient-example.json';
+/** El último recurso usado en el evaluador se recuerda en este navegador. */
+const RESOURCE_STORAGE_KEY = 'widget-generator.fhirpath-resource';
 
 @Component({
   selector: 'app-root',
@@ -16,7 +27,38 @@ const SCHEMA_URL = 'assets/schemas/widget.schema.json';
       [schema]="schema"
       storageKey="widget-generator.config"
       (configChange)="onConfigChange($event)"
-      (issuesChange)="issues = $event"></wg-widget-generator>
+      (issuesChange)="issues = $event"
+      (fhirPathEvaluate)="openEvaluator($event)">
+      <!--
+        Vista previa del widget (panel central, arriba). Cuando esté disponible el
+        integrador, descomenta esta plantilla y añade su módulo a AppModule:
+
+        <ng-template #widgetPreview let-config let-valid="valid">
+          <app-integrador [config]="config"></app-integrador>
+        </ng-template>
+
+        let-config → configuración actual; se actualiza con cada cambio del formulario.
+        let-valid  → false si la configuración tiene errores (p. ej. para no pintarla).
+      -->
+    </wg-widget-generator>
+
+    <!-- Evaluador FHIRPath: se abre con el botón ▶ de los campos FHIRPath -->
+    <p-dialog
+      header="Evaluador FHIRPath"
+      [visible]="!!evaluatorRequest"
+      (visibleChange)="!$event && closeEvaluator()"
+      [modal]="true"
+      [dismissableMask]="true"
+      [style]="{ width: '80vw' }"
+      [breakpoints]="{ '960px': '96vw' }">
+      <fpe-evaluator
+        *ngIf="evaluatorRequest"
+        [expression]="evaluatorRequest.expression"
+        [resource]="resource"
+        (resourceChange)="saveResource($event)"
+        (apply)="useExpression($event)"
+        (cancel)="closeEvaluator()"></fpe-evaluator>
+    </p-dialog>
 
     <ng-template #loadingTpl>
       <p class="app-message" [class.app-message--error]="error">
@@ -32,16 +74,61 @@ export class AppComponent {
   config: unknown;
   issues: ValidationIssue[] = [];
 
-  constructor(http: HttpClient) {
-    // El parámetro evita que el navegador sirva una versión en caché del esquema.
-    http.get<JsonSchema>(SCHEMA_URL, { params: { t: Date.now() } }).subscribe({
-      next: schema => (this.schema = schema),
-      error: err =>
-        (this.error = `No se pudo cargar ${SCHEMA_URL}: ${err.message ?? err}. ¿Es un JSON válido?`)
-    });
+  /** Petición del campo FHIRPath que abrió el evaluador (null si está cerrado). */
+  evaluatorRequest: FhirPathEvaluateRequest | null = null;
+  /** Recurso con el que se abre el evaluador. */
+  resource: unknown = null;
+  /** Último recurso escrito en el evaluador (se usa la próxima vez que se abra). */
+  private lastResource: unknown = null;
+
+  constructor(loader: SchemaLoaderService, private readonly http: HttpClient) {
+    this.lastResource = this.loadSavedResource();
+    // Carga el esquema principal y todos los ficheros a los que referencia
+    // ("columns.schema.json#/..."), y los une en uno solo.
+    loader
+      .load(SCHEMA_URL)
+      .then(schema => (this.schema = schema))
+      .catch(err => (this.error = `Error en el esquema: ${err.message ?? err}. ¿Son JSON válidos?`));
   }
 
   onConfigChange(config: unknown): void {
     this.config = config;
+  }
+
+  openEvaluator(request: FhirPathEvaluateRequest): void {
+    this.resource = this.lastResource;
+    this.evaluatorRequest = request;
+    if (this.resource == null) {
+      this.http.get(SAMPLE_RESOURCE_URL).subscribe(resource => (this.resource = this.lastResource = resource));
+    }
+  }
+
+  /** "Usar expresión": se guarda en el campo que abrió el evaluador. */
+  useExpression(expression: string): void {
+    this.evaluatorRequest?.apply(expression);
+    this.closeEvaluator();
+  }
+
+  closeEvaluator(): void {
+    this.evaluatorRequest = null;
+  }
+
+  /** No se vuelve a pasar al evaluador mientras se escribe (se reformatearía el texto). */
+  saveResource(resource: unknown): void {
+    this.lastResource = resource;
+    try {
+      localStorage.setItem(RESOURCE_STORAGE_KEY, JSON.stringify(resource));
+    } catch {
+      /* sin localStorage: no se recuerda */
+    }
+  }
+
+  private loadSavedResource(): unknown {
+    try {
+      const raw = localStorage.getItem(RESOURCE_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
   }
 }

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "action": {
+      "type": "object",
+      "title": "Acción",
+      "description": "Propiedades pendientes de definir.",
+      "x-ui": {
+        "label": "Acción",
+        "icon": "pi pi-bolt"
+      },
+      "properties": {}
+    },
+    "actionTitle": {
+      "type": "object",
+      "title": "Action title",
+      "description": "Propiedades pendientes de definir.",
+      "x-ui": {
+        "label": "Action title",
+        "icon": "pi pi-star"
+      },
+      "properties": {}
+    }
+  }
+}

@@ -38,10 +38,30 @@ export interface XUi {
    * El primer elemento añadido decide el tipo y el "+" ya solo ofrece ese.
    */
   homogeneous?: boolean;
+  /**
+   * En una propiedad: sección del formulario a la que pertenece, p. ej. "Estilo".
+   * Las propiedades sin sección se muestran arriba, fuera de las secciones.
+   */
+  group?: string;
+  /**
+   * En un objeto: cómo se muestra cada sección de sus propiedades, por nombre.
+   * Ej.: { "Estilo": { "collapsed": true, "icon": "pi pi-palette" } }
+   */
+  groups?: Record<string, XUiGroup>;
   /** Oculta la propiedad en árbol y formulario (sigue en el JSON). */
   hidden?: boolean;
   /** Orden de aparición; las propiedades sin orden van después, en el orden del esquema. */
   order?: number;
+}
+
+/** Configuración de una sección del formulario (x-ui.groups). */
+export interface XUiGroup {
+  /** Texto de la cabecera; por defecto, el nombre de la sección. */
+  label?: string;
+  /** Icono de PrimeIcons, p. ej. "pi pi-palette". */
+  icon?: string;
+  /** Si empieza plegada (por defecto, desplegada). */
+  collapsed?: boolean;
 }
 
 export interface JsonSchema {

@@ -68,6 +68,99 @@
   margin-left: 0.2rem;
 }
 
+// Secciones plegables del formulario (x-ui.group)
+.wg-group {
+  border: $border;
+  border-radius: $radius;
+  background: $surface-card;
+
+  &__head {
+    @include reset-button;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    font-weight: 600;
+    text-align: left;
+
+    &:hover {
+      background: $surface-hover;
+    }
+  }
+
+  &--open &__head {
+    border-bottom: $border;
+  }
+
+  &__chevron {
+    font-size: 0.7rem;
+    color: $text-secondary;
+  }
+
+  &__icon {
+    color: $primary;
+  }
+
+  &__label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__error {
+    color: $danger;
+  }
+
+  &__count {
+    padding: 0 0.45rem;
+    border-radius: 999px;
+    background: $surface-ground;
+    color: $text-secondary;
+    font-size: 0.72rem;
+    font-weight: 400;
+  }
+
+  &__body {
+    display: grid;
+    gap: 1rem;
+    padding: 0.85rem 0.75rem;
+  }
+}
+
+// Booleano con tres estados: true / false / sin definir
+.wg-bool {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+
+  &__state {
+    font-family: $font-mono;
+    font-size: 0.8rem;
+    color: $text-secondary;
+
+    &--unset {
+      font-family: inherit;
+      font-style: italic;
+      opacity: 0.8;
+    }
+  }
+
+  &__clear.p-button.p-button-icon-only {
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+  }
+}
+
+// Nombre de la propiedad en el JSON, junto a la etiqueta del campo
+.wg-field__key {
+  margin-left: 0.4rem;
+  color: $text-secondary;
+  font-family: $font-mono;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
 .wg-hint {
   color: $text-secondary;
 }

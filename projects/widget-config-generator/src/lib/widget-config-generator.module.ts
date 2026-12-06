@@ -11,7 +11,7 @@ import { MenuModule } from 'primeng/menu';
 import { SplitterModule } from 'primeng/splitter';
 import { TooltipModule } from 'primeng/tooltip';
 import { TreeModule } from 'primeng/tree';
-import { JsonViewerComponent } from './components/json-viewer/json-viewer.component';
+import { JsonViewerModule } from 'json-viewer';
 import { ConfigTreeComponent } from './components/config-tree/config-tree.component';
 import { KeyValueEditorComponent } from './components/key-value-editor/key-value-editor.component';
 import { NodeEditorComponent } from './components/node-editor/node-editor.component';
@@ -22,8 +22,7 @@ import { WidgetGeneratorComponent } from './components/widget-generator/widget-g
     WidgetGeneratorComponent,
     ConfigTreeComponent,
     NodeEditorComponent,
-    KeyValueEditorComponent,
-    JsonViewerComponent
+    KeyValueEditorComponent
   ],
   imports: [
     CommonModule,
@@ -37,8 +36,9 @@ import { WidgetGeneratorComponent } from './components/widget-generator/widget-g
     MenuModule,
     SplitterModule,
     TooltipModule,
-    TreeModule
+    TreeModule,
+    JsonViewerModule
   ],
-  exports: [WidgetGeneratorComponent, KeyValueEditorComponent, JsonViewerComponent]
+  exports: [WidgetGeneratorComponent, KeyValueEditorComponent]
 })
 export class WidgetConfigGeneratorModule {}

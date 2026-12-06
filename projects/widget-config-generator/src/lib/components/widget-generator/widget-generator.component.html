@@ -20,64 +20,131 @@
       (click)="newConfig()"></button>
   </header>
 
-  <div class="wg-body">
+  <div
+    class="wg-body"
+    [class.wg-body--tree-collapsed]="layout.tree"
+    [class.wg-body--editor-collapsed]="layout.editor">
     <p-splitter [panelSizes]="[25, 40, 35]" [minSizes]="[15, 20, 20]" styleClass="wg-splitter">
       <!-- Izquierda: árbol -->
       <ng-template pTemplate>
-        <div class="wg-panel">
-          <wg-config-tree
-            [nodes]="tree"
-            [selection]="selectedNode"
-            (nodeSelect)="onSelect($event)"
-            (add)="onAdd($event)"
-            (remove)="onRemove($event)"
-            (expandedChange)="onExpandedChange($event)"></wg-config-tree>
+        <div class="wg-side" [class.wg-side--collapsed]="layout.tree">
+          <div class="wg-side__head">
+            <span class="wg-side__title"><i class="pi pi-sitemap"></i>Estructura</span>
+            <button pButton type="button" icon="pi pi-angle-double-left" class="p-button-text p-button-sm p-button-rounded"
+              pTooltip="Contraer el panel" tooltipPosition="right" (click)="togglePanel('tree')"></button>
+          </div>
+          <div class="wg-panel">
+            <wg-config-tree
+              [nodes]="tree"
+              [selection]="selectedNode"
+              (nodeSelect)="onSelect($event)"
+              (add)="onAdd($event)"
+              (remove)="onRemove($event)"
+              (expandedChange)="onExpandedChange($event)"></wg-config-tree>
+          </div>
+          <!-- Panel contraído: franja estrecha para volver a abrirlo -->
+          <button type="button" class="wg-side__rail" title="Mostrar la estructura" (click)="togglePanel('tree')">
+            <i class="pi pi-angle-double-right"></i><span>Estructura</span>
+          </button>
         </div>
       </ng-template>
 
-      <!-- Centro: JSON generado -->
+      <!-- Centro: vista previa del widget (arriba) y JSON generado (abajo) -->
       <ng-template pTemplate>
-        <div class="wg-panel wg-panel--json">
-          <div class="wg-json-head">
-            <span class="wg-json-head__title"><i class="pi pi-code"></i>JSON</span>
-            <span class="wg-toolbar__spacer"></span>
-            <button pButton type="button" icon="pi pi-plus-circle" class="p-button-text p-button-sm p-button-rounded"
-              pTooltip="Expandir todo" tooltipPosition="bottom" (click)="viewer.expandAll()"></button>
-            <button pButton type="button" icon="pi pi-minus-circle" class="p-button-text p-button-sm p-button-rounded"
-              pTooltip="Contraer todo" tooltipPosition="bottom" (click)="viewer.collapseAll()"></button>
-            <button pButton type="button" class="p-button-text p-button-sm p-button-rounded"
-              [icon]="copied ? 'pi pi-check' : 'pi pi-copy'" [pTooltip]="copied ? 'Copiado' : 'Copiar'"
-              tooltipPosition="bottom" (click)="copyJson()"></button>
-            <button pButton type="button" icon="pi pi-download" class="p-button-text p-button-sm p-button-rounded"
-              pTooltip="Descargar" tooltipPosition="bottom" (click)="downloadJson()"></button>
-          </div>
+        <div class="wg-panel wg-panel--center" [class.wg-panel--json-collapsed]="layout.json">
+          <p-splitter layout="vertical" [panelSizes]="[45, 55]" [minSizes]="[10, 20]" styleClass="wg-splitter">
+            <!-- Vista previa: plantilla #widgetPreview que aporta la aplicación -->
+            <ng-template pTemplate>
+              <div class="wg-panel wg-panel--preview">
+                <div class="wg-json-head">
+                  <span class="wg-json-head__title"><i class="pi pi-eye"></i>Vista previa</span>
+                  <span class="wg-preview-status" *ngIf="!previewContext.valid">
+                    <i class="pi pi-exclamation-triangle"></i>la configuración tiene errores
+                  </span>
+                  <span class="wg-toolbar__spacer"></span>
+                  <button pButton type="button" class="p-button-text p-button-sm p-button-rounded"
+                    [icon]="widgetFocused ? 'pi pi-window-minimize' : 'pi pi-window-maximize'"
+                    [pTooltip]="widgetFocused ? 'Mostrar todos los paneles' : 'Ver solo el widget'"
+                    tooltipPosition="left" (click)="toggleWidgetFocus()"></button>
+                </div>
+                <div class="wg-preview-body">
+                  <ng-container *ngIf="previewTemplate; else noPreview">
+                    <ng-container *ngTemplateOutlet="previewTemplate; context: previewContext"></ng-container>
+                  </ng-container>
+                  <ng-template #noPreview>
+                    <div class="wg-placeholder">
+                      <i class="pi pi-desktop"></i>
+                      <p>Aquí se verá el widget con la configuración actual.</p>
+                      <small>Pendiente de conectar: añade una plantilla <code>#widgetPreview</code> al generador.</small>
+                    </div>
+                  </ng-template>
+                </div>
+              </div>
+            </ng-template>
 
-          <details class="wg-issues" *ngIf="issues.length">
-            <summary>{{ issues.length === 1 ? '1 error de validación' : issues.length + ' errores de validación' }}</summary>
-            <ul>
-              <li *ngFor="let issue of issues">
-                <button type="button" class="wg-issues__link" (click)="onSelectKey('#' + issue.instancePath)">
-                  <code>{{ issue.instancePath || '(raíz)' }}</code>
-                </button>
-                {{ issue.message }}
-              </li>
-            </ul>
-          </details>
+            <!-- JSON generado -->
+            <ng-template pTemplate>
+              <div class="wg-panel wg-panel--json" [class.wg-panel--collapsed]="layout.json">
+              <div class="wg-json-head">
+                <span class="wg-json-head__title"><i class="pi pi-code"></i>JSON</span>
+                <span class="wg-json-head__editing" *ngIf="viewer.editing">editando</span>
+                <span class="wg-toolbar__spacer"></span>
+                <ng-container *ngIf="!viewer.editing">
+                  <button pButton type="button" icon="pi pi-pencil" class="p-button-text p-button-sm p-button-rounded"
+                    pTooltip="Editar el JSON" tooltipPosition="bottom" (click)="viewer.edit()"></button>
+                  <button pButton type="button" icon="pi pi-plus-circle" class="p-button-text p-button-sm p-button-rounded"
+                    pTooltip="Expandir todo" tooltipPosition="bottom" (click)="viewer.expandAll()"></button>
+                  <button pButton type="button" icon="pi pi-minus-circle" class="p-button-text p-button-sm p-button-rounded"
+                    pTooltip="Contraer todo" tooltipPosition="bottom" (click)="viewer.collapseAll()"></button>
+                </ng-container>
+                <button pButton type="button" class="p-button-text p-button-sm p-button-rounded"
+                  [icon]="copied ? 'pi pi-check' : 'pi pi-copy'" [pTooltip]="copied ? 'Copiado' : 'Copiar'"
+                  tooltipPosition="bottom" (click)="copyJson()"></button>
+                <button pButton type="button" icon="pi pi-download" class="p-button-text p-button-sm p-button-rounded"
+                  pTooltip="Descargar" tooltipPosition="bottom" (click)="downloadJson()"></button>
+                <button pButton type="button" class="p-button-text p-button-sm p-button-rounded"
+                  [icon]="layout.json ? 'pi pi-angle-double-up' : 'pi pi-angle-double-down'"
+                  [pTooltip]="layout.json ? 'Mostrar el JSON' : 'Recoger el JSON'"
+                  tooltipPosition="left" (click)="togglePanel('json')"></button>
+              </div>
 
-          <div class="wg-json-body">
-            <wg-json-viewer
-              #viewer
-              [value]="config"
-              [selectedKey]="selectedNode?.key ?? null"
-              [errorPointers]="errorPointers"
-              (keySelect)="onSelectKey($event)"></wg-json-viewer>
-          </div>
+              <details class="wg-issues" *ngIf="issues.length">
+                <summary>{{ issues.length === 1 ? '1 error de validación' : issues.length + ' errores de validación' }}</summary>
+                <ul>
+                  <li *ngFor="let issue of issues">
+                    <button type="button" class="wg-issues__link" (click)="onSelectKey('#' + issue.instancePath)">
+                      <code>{{ issue.instancePath || '(raíz)' }}</code>
+                    </button>
+                    {{ issue.message }}
+                  </li>
+                </ul>
+              </details>
+
+              <div class="wg-json-body">
+                <jv-json-viewer
+                  #viewer
+                  [value]="config"
+                  [selectedKey]="selectedNode?.key ?? null"
+                  [errorPointers]="errorPointers"
+                  [editable]="true"
+                  (valueEdit)="onJsonEdit($event)"
+                  (keySelect)="onSelectKey($event)"></jv-json-viewer>
+                </div>
+              </div>
+            </ng-template>
+          </p-splitter>
         </div>
       </ng-template>
 
       <!-- Derecha: edición del nodo seleccionado -->
       <ng-template pTemplate>
-        <div class="wg-panel">
+        <div class="wg-side wg-side--right" [class.wg-side--collapsed]="layout.editor">
+          <div class="wg-side__head">
+            <span class="wg-side__title"><i class="pi pi-pencil"></i>Edición</span>
+            <button pButton type="button" icon="pi pi-angle-double-right" class="p-button-text p-button-sm p-button-rounded"
+              pTooltip="Contraer el panel" tooltipPosition="left" (click)="togglePanel('editor')"></button>
+          </div>
+          <div class="wg-panel">
           <wg-node-editor
             *ngIf="selectedNode; else noSelection"
             [node]="selectedNode"
@@ -92,6 +159,10 @@
               <p>Selecciona un nodo del árbol para editarlo.</p>
             </div>
           </ng-template>
+          </div>
+          <button type="button" class="wg-side__rail" title="Mostrar la edición" (click)="togglePanel('editor')">
+            <i class="pi pi-angle-double-left"></i><span>Edición</span>
+          </button>
         </div>
       </ng-template>
     </p-splitter>

@@ -8,7 +8,8 @@
     "@angular/forms": "^15.2.0",
     "primeicons": "^6.0.0",
     "primeng": "^15.4.0",
-    "rxjs": "^7.8.0"
+    "rxjs": "^7.8.0",
+    "json-viewer": "^0.1.0"
   },
   "dependencies": {
     "ajv": "~8.12.0",

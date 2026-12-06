@@ -41,11 +41,23 @@ export function resolveSchema(root: JsonSchema, schema: JsonSchema, depth = 0): 
   }
   const { $ref, ...siblings } = schema;
   const target = resolveSchema(root, resolveRef(root, $ref), depth + 1);
-  return {
+  const merged: JsonSchema = {
     ...target,
     ...siblings,
     'x-ui': { ...(target['x-ui'] ?? {}), ...(siblings['x-ui'] ?? {}) }
   };
+  // "properties" al lado de un $ref se AÑADEN a las del destino (no las sustituyen).
+  // Así se reutiliza una definición quitándole propiedades con false:
+  //   { "$ref": "#/$defs/field", "properties": { "tooltip": false } }
+  if (target.properties && siblings.properties) {
+    merged.properties = { ...target.properties, ...siblings.properties };
+  }
+  return merged;
+}
+
+/** Una propiedad puesta a false está prohibida: no existe para el formulario ni el árbol. */
+function isForbidden(prop: unknown): boolean {
+  return prop === false;
 }
 
 export function primaryType(schema: JsonSchema): JsonSchemaType | undefined {
@@ -76,6 +88,7 @@ export function labelOf(schema: JsonSchema, fallback: string): string {
 /** Propiedades resueltas en el orden de x-ui.order (y si no, en el del esquema). */
 export function orderedProperties(root: JsonSchema, schema: JsonSchema): [string, JsonSchema][] {
   return Object.entries(schema.properties ?? {})
+    .filter(([, prop]) => !isForbidden(prop))
     .map(([key, prop], index) => ({ key, prop: resolveSchema(root, prop), index }))
     .filter(({ prop }) => !prop['x-ui']?.hidden)
     .sort((a, b) => (a.prop['x-ui']?.order ?? 1e6 + a.index) - (b.prop['x-ui']?.order ?? 1e6 + b.index))
@@ -118,7 +131,9 @@ export function matchOption(options: JsonSchema[], value: unknown): JsonSchema {
   }
   const record = value as Record<string, unknown>;
   const match = candidates.find(option => {
-    const consts = Object.entries(option.properties ?? {}).filter(([, p]) => 'const' in p);
+    const consts = Object.entries(option.properties ?? {}).filter(
+      ([, p]) => !isForbidden(p) && typeof p === 'object' && 'const' in p
+    );
     return consts.length > 0 && consts.every(([k, p]) => record[k] === p.const);
   });
   return match ?? candidates[0];
@@ -141,6 +156,7 @@ export function createDefault(root: JsonSchema, schema: JsonSchema): unknown {
     case 'object': {
       const out: Record<string, unknown> = {};
       for (const [key, prop] of Object.entries(s.properties ?? {})) {
+        if (isForbidden(prop)) continue;
         const value = createDefault(root, prop);
         if (value !== undefined) {
           out[key] = value;
@@ -181,6 +197,7 @@ export function fieldDefFor(key: string, schema: JsonSchema, required: boolean):
     label: labelOf(schema, key),
     description: schema.description,
     placeholder: ui.placeholder,
+    group: ui.group,
     control,
     options: schema.enum?.map(value => ({ value, label: ui.enumLabels?.[String(value)] ?? String(value) })),
     required,
@@ -337,4 +354,51 @@ export function i18nLanguages(root: JsonSchema, i18nPath: string): I18nLanguage[
     code,
     label: labelOf(resolveSchema(root, prop), code)
   }));
+}
+
+/** Rutas (claves "#/...") que una rama `then`/`else` hace obligatorias con `required`. */
+function collectRequired(root: JsonSchema, schema: JsonSchema, path: JsonPath, out: Set<string>): void {
+  const s = resolveSchema(root, schema);
+  for (const key of s.required ?? []) {
+    out.add(pathToKey([...path, key]));
+  }
+  for (const [key, prop] of Object.entries(s.properties ?? {})) {
+    if (prop && typeof prop === 'object') {
+      collectRequired(root, prop, [...path, key], out);
+    }
+  }
+}
+
+/**
+ * Propiedades que las reglas condicionales del esquema (if/then/else, sueltas o
+ * dentro de allOf) hacen obligatorias para el valor actual.
+ * Ej.: un campo con type "NORMAL" → { "#/config/columns/0/columnField/0/fhirpath" }.
+ * Las de `required` fijo no se incluyen: esas ya las conoce el formulario.
+ */
+export function conditionalRequiredKeys(root: JsonSchema, value: unknown): Set<string> {
+  const out = new Set<string>();
+  const visit = (schema: JsonSchema, val: unknown, path: JsonPath): void => {
+    const s = resolveSchema(root, schema);
+    const rules = [s, ...(s.allOf ?? []).map(rule => resolveSchema(root, rule))];
+    for (const rule of rules) {
+      if (!rule.if) continue;
+      const branch = matchesCondition(root, rule.if, val) ? rule.then : rule.else;
+      if (branch) {
+        collectRequired(root, branch, path, out);
+      }
+    }
+    if (kindOf(s) === 'object' && val && typeof val === 'object' && !Array.isArray(val)) {
+      for (const [key, prop] of Object.entries(s.properties ?? {})) {
+        if ((prop as unknown) !== false) {
+          visit(prop, (val as Record<string, unknown>)[key], [...path, key]);
+        }
+      }
+    }
+    if (kindOf(s) === 'array' && Array.isArray(val)) {
+      const options = itemOptions(root, s);
+      val.forEach((item, i) => visit(matchOption(options, item), item, [...path, i]));
+    }
+  };
+  visit(root, value, []);
+  return out;
 }

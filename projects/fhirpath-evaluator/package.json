@@ -1,0 +1,14 @@
+{
+  "name": "fhirpath-evaluator",
+  "version": "0.1.0",
+  "description": "Evaluador de expresiones FHIRPath para Angular 15. El motor (fhirpath.js u otro) se proporciona con el token FHIRPATH_ENGINE.",
+  "peerDependencies": {
+    "@angular/common": "^15.2.0",
+    "@angular/core": "^15.2.0",
+    "json-viewer": "^0.1.0"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "sideEffects": false
+}

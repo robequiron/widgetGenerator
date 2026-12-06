@@ -1,0 +1,161 @@
+// Evaluador FHIRPath. Colores personalizables con variables --fpe-*; si no se
+// definen, se usan las del tema de PrimeNG (si lo hay) o un valor fijo.
+
+:host {
+  display: block;
+
+  --fpe-font: var(--fpe-font-family, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  --fpe-muted: var(--fpe-color-muted, var(--text-color-secondary, #6c757d));
+  --fpe-primary: var(--fpe-color-primary, var(--primary-color, #3b82f6));
+  --fpe-error: var(--fpe-color-error, var(--red-500, #ef4444));
+  --fpe-border: var(--fpe-color-border, var(--surface-border, #dee2e6));
+  --fpe-bg: var(--fpe-color-bg, var(--surface-card, #fff));
+  --fpe-bg-alt: var(--fpe-color-bg-alt, var(--surface-ground, #f8f9fa));
+}
+
+.fpe {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  &__label {
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  &__input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--fpe-border);
+    border-radius: 6px;
+    background: var(--fpe-bg);
+    color: inherit;
+    font-family: var(--fpe-font);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    outline: none;
+    resize: vertical;
+
+    &:focus {
+      border-color: var(--fpe-primary);
+    }
+
+    &--error,
+    &--error:focus {
+      border-color: var(--fpe-error);
+    }
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  &__pane {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  &__pane-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  &__meta {
+    color: var(--fpe-muted);
+    font-size: 0.75rem;
+  }
+
+  // Caja con scroll para el recurso y el resultado
+  &__box {
+    flex: 1;
+    min-height: 18rem;
+    max-height: 50vh;
+    overflow: auto;
+    padding: 0.4rem 0;
+    border: 1px solid var(--fpe-border);
+    border-radius: 6px;
+    background: var(--fpe-bg-alt);
+  }
+
+  &__notice {
+    margin: 0.5rem 0.75rem;
+    color: var(--fpe-muted);
+    font-size: 0.85rem;
+    font-style: italic;
+
+    &--error {
+      color: var(--fpe-error);
+      font-family: var(--fpe-font);
+      font-style: normal;
+      white-space: pre-wrap;
+    }
+  }
+
+  // Botón con aspecto de enlace (p. ej. "Editar" en la cabecera del recurso)
+  &__link {
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fpe-primary);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  &__engine {
+    margin-right: auto;
+    color: var(--fpe-muted);
+    font-size: 0.75rem;
+  }
+
+  &__hint {
+    color: var(--fpe-muted);
+    font-size: 0.72rem;
+  }
+
+  &__btn {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--fpe-border);
+    border-radius: 6px;
+    background: var(--fpe-bg);
+    color: inherit;
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--fpe-primary);
+      color: var(--fpe-primary);
+    }
+
+    &--primary {
+      border-color: var(--fpe-primary);
+      background: var(--fpe-primary);
+      color: #fff;
+
+      &:hover {
+        color: #fff;
+        filter: brightness(1.08);
+      }
+    }
+  }
+}

@@ -26,6 +26,8 @@ export interface FieldDef {
   options?: FieldOption[];
   required: boolean;
   schema: JsonSchema;
+  /** Sección del formulario (x-ui.group), si la tiene. */
+  group?: string;
 }
 
 /** Petición para abrir el evaluador FHIRPath sobre un campo. */

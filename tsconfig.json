@@ -3,7 +3,9 @@
   "compilerOptions": {
     "baseUrl": "./",
     "paths": {
-      "widget-config-generator": ["projects/widget-config-generator/src/public-api.ts"]
+      "widget-config-generator": ["projects/widget-config-generator/src/public-api.ts"],
+      "json-viewer": ["projects/json-viewer/src/public-api.ts"],
+      "fhirpath-evaluator": ["projects/fhirpath-evaluator/src/public-api.ts"]
     },
     "outDir": "./dist/out-tsc",
     "forceConsistentCasingInFileNames": true,

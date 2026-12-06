@@ -2,7 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Widget",
   "type": "object",
-  "x-ui": { "label": "Widget", "icon": "pi pi-th-large" },
+  "x-ui": {
+    "label": "Widget",
+    "icon": "pi pi-th-large"
+  },
   "properties": {
     "name": {
       "type": "string",
@@ -13,23 +16,32 @@
         "oh-widget-wc-summary"
       ],
       "description": "Tipo de widget. Solo admite los valores de la lista.",
-      "x-ui": { "label": "Name" }
+      "x-ui": {
+        "label": "Name"
+      }
     },
     "id": {
       "type": "string",
       "description": "Identificador del widget.",
-      "x-ui": { "label": "Id", "placeholder": "Identificador del widget" }
+      "x-ui": {
+        "label": "Id",
+        "placeholder": "Identificador del widget"
+      }
     },
     "visible": {
       "type": "boolean",
       "default": true,
       "description": "Si el widget se muestra.",
-      "x-ui": { "label": "Visible" }
+      "x-ui": {
+        "label": "Visible"
+      }
     },
     "extraInputComponent": {
       "type": "object",
       "description": "Valores que se pasan a los @Input del componente del widget.",
-      "additionalProperties": { "type": "string" },
+      "additionalProperties": {
+        "type": "string"
+      },
       "properties": {
         "idWidget": {
           "type": "string",
@@ -37,7 +49,6 @@
         },
         "wcTitle": {
           "type": "string",
-
           "description": "Título del web component"
         },
         "flgCreateElement": {
@@ -62,7 +73,7 @@
       "description": "Traducciones de los textos del widget.",
       "properties": {
         "es": {
-          "$ref": "#/$utils/keyValueMap",
+          "$ref": "utils.schema.json#/$defs/keyValueMap",
           "description": "Traducciones al español",
           "x-ui": {
             "label": "Español (es)",
@@ -72,7 +83,7 @@
           }
         },
         "en": {
-          "$ref": "#/$utils/keyValueMap",
+          "$ref": "utils.schema.json#/$defs/keyValueMap",
           "description": "Traducciones al inglés",
           "x-ui": {
             "label": "Inglés (en)",
@@ -82,434 +93,41 @@
           }
         }
       },
-      "x-ui": { "label": "i18n", "icon": "pi pi-globe" }
+      "x-ui": {
+        "label": "i18n",
+        "icon": "pi pi-globe"
+      }
     },
-    "config": { "$ref": "#/$defs/config" }
+    "config": {
+      "$ref": "config.schema.json#/$defs/config"
+    }
   },
-  "required": ["name", "config"],
-  
+  "required": [
+    "name",
+    "config"
+  ],
   "allOf": [
     {
       "$comment": "vital-signs no admite columnas",
       "if": {
-        "properties": { "name": { "const": "oh-widget-wc-vital-signs" } },
-        "required": ["name"]
+        "properties": {
+          "name": {
+            "const": "oh-widget-wc-vital-signs"
+          }
+        },
+        "required": [
+          "name"
+        ]
       },
       "then": {
-        "properties": { "config": { "properties": { "columns": false } } }
+        "properties": {
+          "config": {
+            "properties": {
+              "columns": false
+            }
+          }
+        }
       }
     }
-  ],
-
-  "$defs": {
-    "config": {
-      "type": "object",
-      "title": "Config",
-      "description": "Configuración principal del widget.",
-      "x-ui": { "label": "Config", "icon": "pi pi-cog" },
-      "properties": {
-        "urlSearch": {
-          "type": "string",
-          "description": "URL tal cual, sin transformar.",
-          "x-ui": { "label": "urlSearch", "placeholder": "https://…" }
-        },
-        "requestMethod": {
-          "type": "string",
-          "enum": ["GET", "POST"],
-          "default": "GET",
-          "description": "Método de la petición HTTP.",
-          "x-ui": { "label": "requestMethod" }
-        },
-        "resourceType": {
-          "type": "string",
-          "description": "Tipo de recurso FHIR que se va a buscar.",
-          "x-ui": { "label": "Resource type", "placeholder": "Patient" }
-        },
-        "criteriaSearch": {
-          "$ref": "#/$utils/keyValueMap",
-          "description": "Criterios de búsqueda",
-          "x-ui": { "label": "Criteria search", "icon": "pi pi-filter" }
-        },
-        "fhirpathParams": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/fhirpathParams" },
-          "x-ui": { "label": "FHIRPath params", "icon": "pi pi-directions" }
-        },
-        "fhirpathParamsInBody" : {
-          "type": "boolean",
-          "default": false,
-          "description": "Si los parámetros FHIRPath se envían en el body de la petición.",
-          "x-ui": { "label": "fhirpathParamInBody" }
-        },
-        "propertyEntry" : {
-          "type": "string",
-          "description": "Propiedad del recurso FHIR que contiene la lista de elementos.",
-          "x-ui": { "label": "Property entry", "placeholder": "entry" }
-        },
-        "fhirpathEntry" : {
-          "$ref": "#/$utils/fhirPathExpression",
-          "description": "Expresión FHIRPath que obtiene la lista de elementos.",
-          "x-ui": { "label": "FHIRPath entry" }
-        },
-        "elementsPerPage": {
-          "type": "integer",
-          "minimum": 1,
-          "default": 5,
-          "x-ui": { "label": "Elementos por página" }
-        },
-        "elementsPerPageSearch": {
-          "type": "integer",
-          "minimum": 1,
-          "default": 5,
-          "x-ui": { "label": "Elementos por página (share)" }
-        },
-        "elementsPerPageByFront": {
-          "type": "integer",
-          "minimum": 1,
-          "default": 5,
-          "x-ui": { "label": "Elementos por página (share)" }
-        },
-        "sortFhirpath": {
-          "$ref": "#/$utils/fhirPathExpression",
-          "description": "Expresión FHIRPath que obtiene el valor por el que se ordena la lista.",
-          "x-ui": { "label": "FHIRPath sort" }
-        },
-        "sortDesc": {
-          "type": "boolean",
-          "default": false,
-          "description": "Si el orden es descendente.",
-          "x-ui": { "label": "sortDesc" }
-        },
-        "hasScroll": {
-          "type": "boolean",
-          "default": false,
-          "description": "Si el widget tiene scroll.",
-          "x-ui": { "label": "hasScroll" }
-        },
-        "isActionSplitButton": {
-          "type": "boolean",
-          "default": false,
-          "description": "Tiene acciones de tipo split button.",
-          "x-ui": { "label": "isActionSplitButton" }
-        },
-        "defaultAction": {
-          "type": "boolean",
-          "default": false,
-          "description": "Acciones por defecto, que se ejecutan al hacer click en la fila.",
-          "x-ui": { "label": "defaultAction" }
-        },
-        "refreshTime": {
-          "type": "integer",
-          "minimum": 1,
-          "default": 720000,
-          "x-ui": { "label": "Tiempo de refresco" }
-        },
-        "columns": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/column" },
-          "x-ui": {
-            "label": "Columnas",
-            "icon": "pi pi-table",
-            "addLabel": "Añadir columna"
-          }
-        },
-        "actions": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/action" },
-          "x-ui": {
-            "label": "Acciones",
-            "icon": "pi pi-bolt",
-            "addLabel": "Añadir acción"
-          }
-        },
-        "actionTitle": {
-          "$ref": "#/$defs/actionTitle"
-        },
-        "filters": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/filter" },
-          "x-ui": {
-            "label": "Filtros",
-            "icon": "pi pi-filter",
-            "addLabel": "Añadir filtro"
-          }
-        }
-      },
-      "allOf": [
-        {
-          "if": {"required": ["sortFhirpath"]},
-          "else": {"properties": {"sortDesc": false}}
-        }
-      ]
-    },
-
-    "fhirpathParams": {
-      "type": "object",
-      "title": "FhirpathParam",
-      "x-ui": { "label": "FHIRPathParam", "icon": "pi pi-directions" },
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "Nombre del parámetro.",
-          "x-ui": { "label": "Nombre", "placeholder": "Nombre del parámetro" }
-        },
-        "fhirpathData": {
-          "$ref": "#/$utils/fhirPathExpression",
-          "description": "Expresión FHIRPath que obtiene el valor.",
-          "x-ui": { "label": "FHIRPath" }
-        }
-      }
-    },
-
-    "column": {
-      "type": "object",
-      "title": "Columna",
-      "x-ui": { "label": "Columna", "icon": "pi pi-bars" },
-      "properties": {
-        "columnClass": {
-          "type": "string",
-          "description": "Clase CSS de la columna.",
-          "x-ui": { "label": "Column class", "placeholder": "p-text-center" }
-        },
-        "columnStyle": {
-          "type": "string",
-          "description": "Estilos css de la columna.",
-          "x-ui": { "label": "columnStyle", "placeholder": "p-text-center" }
-        },
-        "fhirpathColumnStyle": {
-          "$ref": "#/$utils/fhirPathExpression",
-          "description": "Se obtiene el estilo de la columna a partir de una expresión FHIRPath."
-        },
-        "fhirPathCondition": { "$ref": "#/$utils/fhirPathCondition" },
-        "columnLabelHeader": {
-          "$ref": "#/$utils/translationKey",
-          "description": "Label de la cabecera de la columna.",
-          "x-ui": { "label": "columLabelHeader", "placeholder": "label.header" }
-        },
-        "columnLabelConf": {
-          "$ref": "#/$utils/translationKey",
-          "description": "Clave de traducción del label de la columna.",
-          "x-ui": {
-            "label": "Indica el label para la configuración de visualizacion o no de columna",
-            "placeholder": "label.delete"
-          }
-        },
-        "columnTooltip": {
-          "$ref": "#/$utils/translationKey",
-          "description": "Tooltip de la columna.",
-          "x-ui": { "label": "Column tooltip", "placeholder": "tooltip.column" }
-        },
-       
-        "visible": { "$ref": "#/$utils/visible" },
-        "id": {
-          "type": "string",
-          "description": "Identificador de la columna.",
-          "x-ui": {
-            "label": "Id",
-            "placeholder": "Identificador de la columna"
-          }
-        },
-        "orderField": {
-          "type": "string",
-          "description": "Campo por el que se ordena la columna.",
-          "x-ui": {
-            "label": "orderField",
-            "placeholder": "Campo de ordenación"
-          }
-        },
-        "order": {
-          "$ref": "#/$utils/order",
-          "description": "Orden de la columna."
-        },
-        "isEmpty": {
-          "type": "boolean",
-          "default": false,
-          "description": "Si la columna está vacía.",
-          "x-ui": { "label": "isEmpty" }
-        },
-        "selected": {
-          "type": "boolean",
-          "default": false,
-          "description": "Si la columna está seleccionada.",
-          "x-ui": { "label": "selected" }
-        },
-        "showComposendColumnLabel": {
-          "type": "boolean",
-          "default": false,
-          "description": "Si se muestra el label de la columna compuesta.",
-          "x-ui": { "label": "showComposendColumnLabel" }
-        },
-         "columnFields": {
-          "type": "array",
-          "description": "Array de campos o array de grupos de campos, sin mezclar.",
-          "items": {
-            "oneOf": [
-              { "$ref": "#/$defs/field" },
-              { "$ref": "#/$defs/columnFieldGroup" }
-            ]
-          },
-          "anyOf": [
-            { "items": { "type": "object" } },
-            { "items": { "type": "array" } }
-          ],
-          "x-ui": {
-            "label": "Column field",
-            "icon": "pi pi-list",
-            "homogeneous": true
-          }
-        }
-      },
-      "required": ["columnFields"]
-    },
-
-    "field": {
-      "type": "object",
-      "title": "Campo",
-      "x-ui": {
-        "label": "Campo",
-        "icon": "pi pi-tag",
-        "labelFrom": ["type", "fhirPath"]
-      },
-      "properties": {
-        "type": {
-          "type": "string",
-          "enum": ["Normal", "date", "icon", "label"],
-          "default": "normal",
-          "description": "Tipo de campo",
-          "x-ui": { "label": "type" }
-        },
-        "attribute": {
-          "$ref": "#/$utils/attribute",
-          "description": "Atributo del campo."
-        },
-        "fhirpath": { "$ref": "#/$utils/fhirPathExpression" },
-        "fhirPathCondition": { "$ref": "#/$utils/fhirPathCondition" },
-        "visible": { "$ref": "#/$utils/visible" }
-      },
-      "required": ["type"]
-    },
-
-    "columnFieldGroup": {
-      "type": "array",
-      "title": "Campos",
-      "description": "Array de campos que se agrupan.",
-      "items": { "$ref": "#/$defs/field" },
-      "x-ui": {
-        "label": "Grupo de campos",
-        "icon": "pi pi-clone",
-        "addLabel": "Añadir campo al grupo"
-      }
-    },
-
-    "action": {
-      "type": "object",
-      "title": "Acción",
-      "description": "Propiedades pendientes de definir.",
-      "x-ui": { "label": "Acción", "icon": "pi pi-bolt" },
-      "properties": {}
-    },
-
-    "actionTitle": {
-      "type": "object",
-      "title": "Action title",
-      "description": "Propiedades pendientes de definir.",
-      "x-ui": { "label": "Action title", "icon": "pi pi-star" },
-      "properties": {}
-    },
-
-    "filter": {
-      "type": "object",
-      "title": "Filtro",
-      "description": "Propiedades pendientes de definir.",
-      "x-ui": { "label": "Filtro", "icon": "pi pi-filter" },
-      "properties": {
-        "type": {
-          "type": "string",
-          "enum": ["COMBO", "MULTISELECT", "DATE", "COMBO_DATE", "TREE-SELECT"],
-          "default": "COMBO",
-          "description": "Tipo de filtro",
-          "x-ui": { "label": "type" }
-        },
-        "fhirpathCode": {
-          "$ref": "#/$utils/fhirPathExpression",
-          "description": "Expresión FHIRPath del código (solo filtros COMBO y MULTISELECT).",
-          "x-ui": { "label": "FHIRPath code" }
-        },
-        "fhirpathValue": {
-          "$ref": "#/$utils/fhirPathExpression",
-          "description": "Expresión FHIRPath del valor (solo filtros COMBO y MULTISELECT).",
-          "x-ui": { "label": "FHIRPath value" }
-        }
-      },
-      "required": ["type"],
-      "allOf": [
-        {
-          "$comment": "fhirpathCode y fhirpathValue solo en filtros COMBO y MULTISELECT",
-          "if": { "properties": { "type": { "enum": ["COMBO", "MULTISELECT"] } } },
-          "else": { "properties": { "fhirpathCode": false, "fhirpathValue": false } }
-        }
-      ]
-    }
-  },
-
-
-
-
-
-  "$utils": {
-    "fhirPathExpression": {
-      "type": "string",
-      "description": "Expresión FHIR.",
-      "x-ui": {
-        "widget": "fhirpath",
-        "placeholder": "Patient.name.given.first()"
-      }
-    },
-    "fhirPathCondition": {
-      "type": "string",
-      "description": "Expresión FHIRPath condicional.",
-      "x-ui": {
-        "label": "fhirpathcondition",
-        "placeholder": "Patient.active = true"
-      }
-    },
-    "translationKey": {
-      "type": "string",
-      "description": "Clave de traducción. Su texto se obtiene de i18n.<idioma>.<clave>.",
-      "x-ui": {
-        "widget": "translationKey",
-        "i18nPath": "i18n",
-        "placeholder": "label.delete"
-      }
-    },
-    "attribute": {
-      "type": "string",
-      "x-ui": {
-        "label": " attribute",
-        "placeholder": "p-text-center"
-      }
-    },
-    "visible": {
-      "type": "boolean",
-      "default": true,
-      "description": "Si el elemento se muestra.",
-      "x-ui": { "label": "Visible" }
-    },
-    "order": {
-      "type": "string",
-      "enum": ["NONE", "asc", "desc"],
-      "default": "asc",
-      "description": "Orden de la columna.",
-      "x-ui": { "label": "order" }
-    },
-    "keyValueMap": {
-      "type": "object",
-      "additionalProperties": { "type": "string" },
-      "x-ui": {
-        "widget": "keyValue",
-        "keyLabel": "Propiedad",
-        "valueLabel": "Valor"
-      }
-    }
-  }
+  ]
 }

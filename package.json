@@ -6,8 +6,10 @@
     "ng": "ng",
     "start": "ng serve demo",
     "build": "ng build demo",
-    "build:lib": "ng build widget-config-generator",
-    "watch:lib": "ng build widget-config-generator --watch --configuration development"
+    "build:lib": "ng build json-viewer && ng build fhirpath-evaluator && ng build widget-config-generator",
+    "watch:lib": "ng build widget-config-generator --watch --configuration development",
+    "build:json-viewer": "ng build json-viewer",
+    "build:fhirpath-evaluator": "ng build fhirpath-evaluator"
   },
   "engines": {
     "node": "^16.14.0 || ^18.10.0"
@@ -22,6 +24,7 @@
     "@angular/platform-browser-dynamic": "^15.2.10",
     "@angular/router": "^15.2.10",
     "ajv": "~8.12.0",
+    "fhirpath": "4.9.1",
     "primeicons": "^6.0.1",
     "primeng": "^15.4.1",
     "rxjs": "~7.8.0",

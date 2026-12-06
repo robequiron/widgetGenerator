@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { pathToKey } from '../../core/json-path';
 import {
   addButtonLabel,
+  childProperties,
   fieldDefFor,
   fieldDefs,
   I18nLanguage,
@@ -13,8 +14,21 @@ import {
 } from '../../core/schema-utils';
 import { KnownKey } from '../key-value-editor/key-value-editor.component';
 import { FhirPathEvaluateRequest, FieldDef } from '../../models/field.model';
+import { JsonSchema } from '../../models/schema.model';
 import { AddOption, AddRequest, ConfigTreeNode, NodeKind } from '../../models/tree.model';
 import { WidgetConfigStore } from '../../services/widget-config.store';
+
+/** Sección plegable del formulario (x-ui.group en las propiedades). */
+interface FieldGroup {
+  id: string;
+  label: string;
+  icon?: string;
+  /** Cómo empieza: plegada o desplegada (x-ui.groups[id].collapsed). */
+  collapsed: boolean;
+  fields: FieldDef[];
+  /** Propiedades objeto/array de la sección (p. ej. "tooltipList"): se muestran como accesos al árbol. */
+  childKeys: string[];
+}
 
 function validatorsFor(field: FieldDef): ValidatorFn[] {
   const s = field.schema;
@@ -55,6 +69,20 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
 
   kind: NodeKind = 'object';
   fields: FieldDef[] = [];
+  /** Campos sin sección: se muestran arriba, como siempre. */
+  ungroupedFields: FieldDef[] = [];
+  /** Secciones, en el orden en que aparece su primer campo. */
+  fieldGroups: FieldGroup[] = [];
+
+  /**
+   * Secciones abiertas o cerradas por el usuario, compartidas entre nodos del
+   * mismo tipo durante la sesión: si pliegas "Estilo" en una columna, sigue
+   * plegada al pasar a otra columna.
+   */
+  private static readonly groupState = new Map<string, boolean>();
+  private groupScope = '';
+  /** Propiedades objeto/array que están dentro de alguna sección (no salen en "Secciones"). */
+  private groupedChildKeys = new Set<string>();
   form = new FormGroup<Record<string, FormControl<unknown>>>({});
   kvValue: Record<string, unknown> = {};
   kvKeyLabel = 'Propiedad';
@@ -97,9 +125,33 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
     return addButtonLabel(this.store.schema, this.node.data.schema, option.label);
   }
 
+  /** Obligatorio por el `required` fijo del esquema o por una regla if/then con los valores actuales. */
+  /** Si el campo no tiene valor, es decir, si no aparece en el JSON. */
+  isUnset(field: FieldDef): boolean {
+    const value = this.form.get(field.key)?.value;
+    return value === null || value === undefined;
+  }
+
+  /** Quita el campo del JSON (p. ej. un booleano que ya no hace falta indicar). */
+  clearField(field: FieldDef): void {
+    this.form.get(field.key)?.setValue(null);
+  }
+
+  isRequired(field: FieldDef): boolean {
+    return field.required || this.store.requiredByRule.has(pathToKey([...this.node.data.path, field.key]));
+  }
+
   errorText(field: FieldDef): string | null {
     const control = this.form.get(field.key);
-    if (!control || control.valid || control.disabled) {
+    if (!control || control.disabled) {
+      return null;
+    }
+    // Obligatorio solo por una regla condicional: el control no lleva Validators.required
+    const empty = control.value === null || control.value === undefined || control.value === '';
+    if (empty && field.control !== 'boolean' && this.isRequired(field)) {
+      return 'Campo obligatorio';
+    }
+    if (control.valid) {
       return null;
     }
     const e = control.errors ?? {};
@@ -236,6 +288,107 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
       case 'array':
         break;
     }
+    this.buildGroups(schema);
+  }
+
+  /** Reparte los campos entre "sin sección" y las secciones de x-ui.group. */
+  private buildGroups(schema: JsonSchema): void {
+    const config = schema['x-ui']?.groups ?? {};
+    const groups = new Map<string, FieldGroup>();
+    const groupFor = (id: string): FieldGroup => {
+      let group = groups.get(id);
+      if (!group) {
+        const cfg = config[id] ?? {};
+        group = { id, label: cfg.label ?? id, icon: cfg.icon, collapsed: !!cfg.collapsed, fields: [], childKeys: [] };
+        groups.set(id, group);
+      }
+      return group;
+    };
+
+    // Campos simples
+    this.ungroupedFields = [];
+    for (const field of this.fields) {
+      if (field.group) {
+        groupFor(field.group).fields.push(field);
+      } else {
+        this.ungroupedFields.push(field);
+      }
+    }
+
+    // Propiedades objeto/array con sección (p. ej. tooltipList en "Tooltip")
+    this.groupedChildKeys = new Set();
+    if (this.kind === 'object') {
+      for (const [key, prop] of childProperties(this.store.schema, schema)) {
+        const id = prop['x-ui']?.group;
+        if (id) {
+          groupFor(id).childKeys.push(key);
+          this.groupedChildKeys.add(key);
+        }
+      }
+    }
+    this.fieldGroups = [...groups.values()];
+    this.groupScope = schema.title ?? schema['x-ui']?.label ?? '';
+  }
+
+  private groupKey(group: FieldGroup): string {
+    return `${this.groupScope}|${group.id}`;
+  }
+
+  isGroupOpen(group: FieldGroup): boolean {
+    return NodeEditorComponent.groupState.get(this.groupKey(group)) ?? !group.collapsed;
+  }
+
+  toggleGroup(group: FieldGroup): void {
+    NodeEditorComponent.groupState.set(this.groupKey(group), !this.isGroupOpen(group));
+  }
+
+  /** Nodo hijo actual (del árbol) de una propiedad; no existe si una regla if/then la oculta. */
+  private childByKey(key: string): ConfigTreeNode | undefined {
+    return this.node.children.find(child => String(child.data.path[child.data.path.length - 1]) === key);
+  }
+
+  /** Accesos a los objetos/arrays de una sección, con sus datos actuales (p. ej. "tooltipList (2)"). */
+  groupChildren(group: FieldGroup): ConfigTreeNode[] {
+    return group.childKeys
+      .map(key => this.childByKey(key))
+      .filter((child): child is ConfigTreeNode => !!child);
+  }
+
+  /** Hijos que van en la lista "Secciones": todos menos los que están dentro de una sección. */
+  get ungroupedChildren(): ConfigTreeNode[] {
+    if (this.kind !== 'object' || !this.groupedChildKeys.size) {
+      return this.node.children;
+    }
+    return this.node.children.filter(
+      child => !this.groupedChildKeys.has(String(child.data.path[child.data.path.length - 1]))
+    );
+  }
+
+  /** Si la sección tiene algo que mostrar (campos visibles o accesos). */
+  groupHasContent(group: FieldGroup): boolean {
+    return this.visibleFields(group).length > 0 || this.groupChildren(group).length > 0;
+  }
+
+  /** Campos de la sección que se ven ahora (sin los que oculta una regla if/then). */
+  visibleFields(group: FieldGroup): FieldDef[] {
+    return group.fields.filter(field => !this.isHidden(field));
+  }
+
+  /** Cuántos campos de la sección tienen valor (un interruptor apagado no cuenta). */
+  filledCount(group: FieldGroup): number {
+    return this.visibleFields(group).filter(field => {
+      const value = this.form.get(field.key)?.value;
+      return value !== null && value !== undefined && value !== '' && value !== false;
+    }).length;
+  }
+
+  /** Si algún campo de la sección tiene un error (incluido "obligatorio" vacío). */
+  groupHasError(group: FieldGroup): boolean {
+    return this.visibleFields(group).some(field => this.errorText(field) !== null);
+  }
+
+  trackGroup(_: number, group: FieldGroup): string {
+    return group.id;
   }
 
   private buildForm(values: Record<string, unknown>, onChange: (value: Record<string, unknown>) => void): void {

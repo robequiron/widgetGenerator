@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "column": {
+      "type": "object",
+      "title": "Columna",
+      "x-ui": {
+        "label": "Columna",
+        "icon": "pi pi-bars"
+      },
+      "properties": {
+        "columnClass": {
+          "type": "string",
+          "description": "Clase CSS de la columna.",
+          "x-ui": {
+            "label": "Column class",
+            "placeholder": "p-text-center"
+          }
+        },
+        "columnStyle": {
+          "type": "string",
+          "description": "Estilos css de la columna.",
+          "x-ui": {
+            "label": "columnStyle",
+            "placeholder": "p-text-center"
+          }
+        },
+        "fhirpathColumnStyle": {
+          "$ref": "utils.schema.json#/$defs/fhirPathExpression",
+          "description": "Se obtiene el estilo de la columna a partir de una expresión FHIRPath."
+        },
+        "fhirPathCondition": {
+          "$ref": "utils.schema.json#/$defs/fhirPathCondition"
+        },
+        "columnLabelHeader": {
+          "$ref": "utils.schema.json#/$defs/translationKey",
+          "description": "Label de la cabecera de la columna.",
+          "x-ui": {
+            "label": "columLabelHeader",
+            "placeholder": "label.header"
+          }
+        },
+        "columnLabelConf": {
+          "$ref": "utils.schema.json#/$defs/translationKey",
+          "description": "Clave de traducción del label de la columna.",
+          "x-ui": {
+            "label": "Indica el label para la configuración de visualizacion o no de columna",
+            "placeholder": "label.delete"
+          }
+        },
+        "columnTooltip": {
+          "$ref": "utils.schema.json#/$defs/translationKey",
+          "description": "Tooltip de la columna.",
+          "x-ui": {
+            "label": "Column tooltip",
+            "placeholder": "tooltip.column"
+          }
+        },
+        "visible": {
+          "$ref": "utils.schema.json#/$defs/visible"
+        },
+        "id": {
+          "type": "string",
+          "description": "Identificador de la columna.",
+          "x-ui": {
+            "label": "Id",
+            "placeholder": "Identificador de la columna"
+          }
+        },
+        "orderField": {
+          "type": "string",
+          "description": "Campo por el que se ordena la columna.",
+          "x-ui": {
+            "label": "orderField",
+            "placeholder": "Campo de ordenación"
+          }
+        },
+        "order": {
+          "$ref": "utils.schema.json#/$defs/order",
+          "description": "Orden de la columna."
+        },
+        "isEmpty": {
+          "type": "boolean",
+          "default": false,
+          "description": "Si la columna está vacía.",
+          "x-ui": {
+            "label": "isEmpty"
+          }
+        },
+        "selected": {
+          "type": "boolean",
+          "default": false,
+          "description": "Si la columna está seleccionada.",
+          "x-ui": {
+            "label": "selected"
+          }
+        },
+        "showComposendColumnLabel": {
+          "type": "boolean",
+          "default": false,
+          "description": "Si se muestra el label de la columna compuesta.",
+          "x-ui": {
+            "label": "showComposendColumnLabel"
+          }
+        },
+        "columnFields": {
+          "type": "array",
+          "description": "Array de campos o array de grupos de campos, sin mezclar.",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "fields.schema.json#/$defs/field"
+              },
+              {
+                "$ref": "#/$defs/columnFieldGroup"
+              }
+            ]
+          },
+          "anyOf": [
+            {
+              "items": {
+                "type": "object"
+              }
+            },
+            {
+              "items": {
+                "type": "array"
+              }
+            }
+          ],
+          "x-ui": {
+            "label": "Column field",
+            "icon": "pi pi-list",
+            "homogeneous": true
+          }
+        }
+      },
+      "required": [
+        "columnFields"
+      ]
+    },
+    
+    "columnFieldGroup": {
+      "type": "array",
+      "title": "Campos",
+      "description": "Array de campos que se agrupan.",
+      "items": {
+        "$ref": "fields.schema.json#/$defs/field"
+      },
+      "x-ui": {
+        "label": "Grupo de campos",
+        "icon": "pi pi-clone",
+        "addLabel": "Añadir campo al grupo"
+      }
+    }
+  }
+}

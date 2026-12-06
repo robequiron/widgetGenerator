@@ -6,11 +6,69 @@
     "analytics": false
   },
   "projects": {
+    "json-viewer": {
+      "projectType": "library",
+      "root": "projects/json-viewer",
+      "sourceRoot": "projects/json-viewer/src",
+      "prefix": "jv",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:ng-packagr",
+          "options": {
+            "project": "projects/json-viewer/ng-package.json"
+          },
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/json-viewer/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/json-viewer/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        }
+      }
+    },
+    "fhirpath-evaluator": {
+      "projectType": "library",
+      "root": "projects/fhirpath-evaluator",
+      "sourceRoot": "projects/fhirpath-evaluator/src",
+      "prefix": "fpe",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:ng-packagr",
+          "options": {
+            "project": "projects/fhirpath-evaluator/ng-package.json"
+          },
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/fhirpath-evaluator/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/fhirpath-evaluator/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        }
+      }
+    },
     "widget-config-generator": {
       "projectType": "library",
       "root": "projects/widget-config-generator",
       "schematics": {
-        "@schematics/angular:component": { "style": "scss" }
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
       },
       "sourceRoot": "projects/widget-config-generator/src",
       "prefix": "wg",
@@ -36,7 +94,9 @@
       "projectType": "application",
       "root": "projects/demo",
       "schematics": {
-        "@schematics/angular:component": { "style": "scss" }
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
       },
       "sourceRoot": "projects/demo/src",
       "prefix": "app",
@@ -48,9 +108,13 @@
             "inlineStyleLanguage": "scss",
             "index": "projects/demo/src/index.html",
             "main": "projects/demo/src/main.ts",
-            "polyfills": ["zone.js"],
+            "polyfills": [
+              "zone.js"
+            ],
             "tsConfig": "projects/demo/tsconfig.app.json",
-            "assets": ["projects/demo/src/assets"],
+            "assets": [
+              "projects/demo/src/assets"
+            ],
             "styles": [
               "node_modules/primeng/resources/themes/lara-light-blue/theme.css",
               "node_modules/primeng/resources/primeng.min.css",
@@ -64,14 +128,28 @@
               "uri-js",
               "fast-deep-equal",
               "json-schema-traverse",
-              "require-from-string"
+              "require-from-string",
+              "fhirpath",
+              "fhirpath/fhir-context/r4",
+              "antlr4",
+              "@lhncbc/ucum-lhc",
+              "date-fns",
+              "lru-cache"
             ]
           },
           "configurations": {
             "production": {
               "budgets": [
-                { "type": "initial", "maximumWarning": "2mb", "maximumError": "4mb" },
-                { "type": "anyComponentStyle", "maximumWarning": "16kb", "maximumError": "32kb" }
+                {
+                  "type": "initial",
+                  "maximumWarning": "2mb",
+                  "maximumError": "4mb"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "16kb",
+                  "maximumError": "32kb"
+                }
               ],
               "outputHashing": "all"
             },
@@ -89,8 +167,12 @@
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
           "configurations": {
-            "production": { "browserTarget": "demo:build:production" },
-            "development": { "browserTarget": "demo:build:development" }
+            "production": {
+              "browserTarget": "demo:build:production"
+            },
+            "development": {
+              "browserTarget": "demo:build:development"
+            }
           },
           "defaultConfiguration": "development"
         }

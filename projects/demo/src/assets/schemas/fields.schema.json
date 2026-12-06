@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "field": {
+      "type": "object",
+      "title": "Campo",
+      "x-ui": {
+        "label": "Campo",
+        "icon": "pi pi-tag",
+        "labelFrom": ["type", "fhirpath"],
+        "groups": {
+          "Estilos": { "collapsed": true },
+          "Separadores": { "collapsed": true },
+          "Tooltip": { "collapsed": true }
+        }
+      },
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "NORMAL",
+            "ICON",
+            "HTML",
+            "NATIVE",
+            "LABEL",
+            "LABEL_TITLE",
+            "SEPARATOR",
+            "EMPTY_FIELD",
+            "PLAIN_TEXT",
+            "AVATAR",
+            "IMAGE"
+          ],
+          "default": "NORMAL",
+          "description": "Tipo de campo",
+          "x-ui": {
+            "label": "type"
+          }
+        },
+        "attribute": {
+          "$ref": "utils.schema.json#/$defs/attribute",
+          "description": "Atributo del campo."
+        },
+        "labelConf": {
+          "$ref": "utils.schema.json#/$defs/translationKey",
+          "description": "Label del campo.",
+          "x-ui": {
+            "label": "Indica el label para la configuración de visualizacion",
+            "placeholder": "label.delete"
+          }
+        },
+        "fhirpath": {
+          "$ref": "utils.schema.json#/$defs/fhirPathExpression"
+        },
+        "fhirpathcondition": {
+          "$ref": "utils.schema.json#/$defs/fhirPathCondition"
+        },
+        "visible": {
+          "$ref": "utils.schema.json#/$defs/visible"
+        },
+        "elementClass": {
+          "type": "string",
+          "description": "Para asignarle una clase CSS al elemento del campo.",
+          "x-ui": {
+            "label": "elementClass",
+            "placeholder": "p-text-center",
+            "group": "Estilos"
+          }
+        },
+        "containerClass": {
+          "type": "string",
+          "description": "Para asignarle una clase CSS al contenedor del campo.",
+          "x-ui": {
+            "label": "containerClass",
+            "placeholder": "p-text-center",
+            "group": "Estilos"
+          }
+        },
+        "containerItemClass": {
+          "type": "string",
+          "description": "Para asignarle una clase CSS al elemento del campo.",
+          "x-ui": {
+            "label": "elementClass",
+            "placeholder": "p-text-center",
+            "group": "Estilos"
+          }
+        },
+        "containerStyle": {
+          "type": "string",
+          "description": "Para asignarle una clase CSS al elemento del campo.",
+          "x-ui": {
+            "label": "containerStyle",
+            "placeholder": "p-text-center",
+            "group": "Estilos"
+          }
+        },
+        "style": {
+          "type": "string",
+          "description": "Para asignarle una clase CSS al elemento del campo.",
+          "x-ui": {
+            "label": "style",
+            "placeholder": "p-text-center",
+            "group": "Estilos"
+          }
+        },
+        "flgTooltip": {
+          "type": "boolean",
+          "description": "Flag para mostrar el tooltip.",
+          "x-ui": { "label": "Mostrar tooltip", "group": "Tooltip" }
+        },
+        "tooltip": {
+          "type": "string",
+          "description": "Tooltip de la columna.",
+          "x-ui": {
+            "label": "Tooltip",
+            "placeholder": "tooltip.field",
+            "group": "Tooltip"
+          }
+        },
+        "tooltipClass": {
+          "type": "string",
+          "description": "Clase CSS para el tooltip de la columna.",
+          "x-ui": {
+            "label": "Clase CSS del tooltip",
+            "placeholder": "tooltip.field",
+            "group": "Tooltip"
+          }
+        },
+        "tooltipList": {
+          "type": "array",
+          "description": "Lista de tooltips de la columna.",
+          "items": { "$ref": "#/$defs/tooltipListItem" },
+          "x-ui": {
+            "label": "Grupo de tooltips",
+            "icon": "pi pi-tag",
+            "group": "Tooltip"
+          }
+        },
+        "tooltipPosition": {
+            "type": "string",
+            "description": "Posición del tooltip",
+            "x-ui": { "label": "Posición del tooltip", "group": "Tooltip" }
+        }
+        
+
+      },
+      "required": ["type"],
+      "allOf": [
+        {
+          "$comment": "fhirpath es obligatorio en los campos NORMAL, IMAGE y AVATAR",
+          "if": {
+            "properties": { "type": { "enum": ["NORMAL", "IMAGE", "AVATAR"] } }
+          },
+          "then": { "required": ["fhirpath"] }
+        },
+        {
+          "$comment": "Si tooltip esta definido no puede aparecer tootltipList",
+          "if": {
+            "properties": { "tooltip": { "type": "string" } },
+            "required": ["tooltip"]
+          },
+          "then": { "properties": { "tooltipList": false } }
+        }
+      ]
+    },
+
+    "tooltipListItem": {
+      "type": "array",
+      "title": "Grupo de tooltips",
+      "description": "Grupo de campos que forman un tooltip de la columna.",
+      "items": { "$ref": "#/$defs/tooltipField" }
+    },
+
+    "tooltipField": {
+      "$comment": "Un campo normal, pero sin tooltips propios: un tooltip no puede contener otro tooltip.",
+      "$ref": "#/$defs/field",
+      "title": "Campo de tooltip",
+      "properties": {
+        "tooltip": false,
+        "tooltipClass": false,
+        "tooltipList": false,
+        "flgTooltip": false,
+        "tooltipPosition": false,
+        "attribute": false
+      }
+    }
+  }
+}

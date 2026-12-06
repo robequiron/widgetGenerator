@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "fhirPathExpression": {
+      "type": "string",
+      "description": "Expresión FHIR.",
+      "x-ui": {
+        "widget": "fhirpath",
+        "placeholder": "Patient.name.given.first()"
+      }
+    },
+    "fhirPathCondition": {
+      "type": "string",
+      "description": "Expresión FHIRPath condicional.",
+      "x-ui": {
+        "label": "fhirpathcondition",
+        "placeholder": "Patient.active = true"
+      }
+    },
+    "translationKey": {
+      "type": "string",
+      "description": "Clave de traducción. Su texto se obtiene de i18n.<idioma>.<clave>.",
+      "x-ui": {
+        "widget": "translationKey",
+        "i18nPath": "i18n",
+        "placeholder": "label.delete"
+      }
+    },
+    "attribute": {
+      "type": "string",
+      "x-ui": {
+        "label": " attribute",
+        "placeholder": "p-text-center"
+      }
+    },
+    "visible": {
+      "type": "boolean",
+      "default": true,
+      "description": "Si el elemento se muestra.",
+      "x-ui": {
+        "label": "Visible"
+      }
+    },
+    "order": {
+      "type": "string",
+      "enum": [
+        "NONE",
+        "asc",
+        "desc"
+      ],
+      "default": "asc",
+      "description": "Orden de la columna.",
+      "x-ui": {
+        "label": "order"
+      }
+    },
+    "keyValueMap": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "x-ui": {
+        "widget": "keyValue",
+        "keyLabel": "Propiedad",
+        "valueLabel": "Valor"
+      }
+    }
+  }
+}

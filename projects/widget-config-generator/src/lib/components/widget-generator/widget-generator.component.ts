@@ -1,5 +1,6 @@
 import {
   Component,
+  ContentChild,
   EventEmitter,
   Input,
   OnChanges,
@@ -7,16 +8,18 @@ import {
   OnInit,
   Output,
   SimpleChanges,
+  TemplateRef,
   ViewEncapsulation
 } from '@angular/core';
 import { Subscription, debounceTime, filter, map } from 'rxjs';
 import { pathToKey, removeKeys, ROOT_KEY } from '../../core/json-path';
-import { createDefault, forbiddenKeys } from '../../core/schema-utils';
+import { conditionalRequiredKeys, createDefault, forbiddenKeys } from '../../core/schema-utils';
 import { buildTree, indexTree, nearestNodeKey, nodeKeysForErrors } from '../../core/tree-builder';
 import { FhirPathEvaluateRequest, ValidationIssue } from '../../models/field.model';
 import { JsonSchema } from '../../models/schema.model';
 import { AddRequest, ConfigTreeNode } from '../../models/tree.model';
 import { SchemaValidationService } from '../../services/schema-validation.service';
+import { WidgetLayout, WidgetPreviewContext } from '../../models/preview.model';
 import { WidgetConfigStore } from '../../services/widget-config.store';
 
 /**
@@ -35,6 +38,25 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   /** JSON de partida (p. ej. una configuración existente). Si no se pasa, se crea con los valores por defecto. */
   @Input() initialConfig?: unknown;
   @Input() title = 'Generador de widgets';
+
+  /**
+   * Plantilla de la vista previa del widget (panel central, arriba). La aporta la
+   * aplicación, así la librería no depende del componente que dibuja el widget:
+   *
+   *   <wg-widget-generator [schema]="schema">
+   *     <ng-template #widgetPreview let-config let-valid="valid">
+   *       <mi-integrador [config]="config"></mi-integrador>
+   *     </ng-template>
+   *   </wg-widget-generator>
+   */
+  @ContentChild('widgetPreview', { read: TemplateRef })
+  previewTemplate?: TemplateRef<WidgetPreviewContext>;
+
+  /** Paneles contraídos. Se recuerdan en localStorage ("<storageKey>.layout"). */
+  layout: WidgetLayout = { tree: false, editor: false, json: false };
+
+  /** Datos que recibe la plantilla de vista previa; se renuevan con cada cambio. */
+  previewContext: WidgetPreviewContext = { $implicit: undefined, config: undefined, valid: true, issues: [] };
   /**
    * Clave de localStorage donde se guarda la configuración en cada cambio.
    * Al abrir el generador se recupera de ahí (salvo que se pase initialConfig).
@@ -90,6 +112,8 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.layout = this.loadLayout();
+
     this.sub = this.store.config$
       .pipe(filter(config => config !== undefined))
       .subscribe(config => this.rebuild(config));
@@ -107,6 +131,24 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
     this.saveSub?.unsubscribe();
+  }
+
+  /** Contrae o despliega un panel: árbol (izquierda), edición (derecha) o JSON (centro, abajo). */
+  togglePanel(panel: keyof WidgetLayout): void {
+    this.layout = { ...this.layout, [panel]: !this.layout[panel] };
+    this.saveLayout();
+  }
+
+  /** true si solo se ve la vista previa del widget (los otros tres paneles contraídos). */
+  get widgetFocused(): boolean {
+    return this.layout.tree && this.layout.editor && this.layout.json;
+  }
+
+  /** Contrae los demás paneles para ver el widget a todo el ancho, o los vuelve a abrir. */
+  toggleWidgetFocus(): void {
+    const collapse = !this.widgetFocused;
+    this.layout = { tree: collapse, editor: collapse, json: collapse };
+    this.saveLayout();
   }
 
   /** Empieza una configuración nueva con los valores por defecto y borra la guardada. */
@@ -130,6 +172,15 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
       this.expandedKeys.add(key);
     }
     this.applyExpansion();
+  }
+
+  /**
+   * JSON editado a mano en el visor central: sustituye la configuración entera.
+   * El árbol, el formulario y la validación se actualizan solos; si no cumple
+   * el esquema, los errores aparecen como siempre.
+   */
+  onJsonEdit(value: unknown): void {
+    this.store.init(this.store.schema, value);
   }
 
   /** Selección desde el visor JSON o la lista de errores: va al nodo del árbol más cercano. */
@@ -193,6 +244,30 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
     }
   }
 
+  private loadLayout(): WidgetLayout {
+    const fallback: WidgetLayout = { tree: false, editor: false, json: false };
+    if (!this.storageKey) {
+      return fallback;
+    }
+    try {
+      const raw = localStorage.getItem(`${this.storageKey}.layout`);
+      return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  private saveLayout(): void {
+    if (!this.storageKey) {
+      return;
+    }
+    try {
+      localStorage.setItem(`${this.storageKey}.layout`, JSON.stringify(this.layout));
+    } catch {
+      /* sin localStorage: solo dura mientras la página esté abierta */
+    }
+  }
+
   private persist(config: unknown): void {
     if (!this.storageKey) {
       return;
@@ -227,6 +302,7 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
     // lo prohibido se oculta del árbol y del formulario y no sale en el JSON.
     const hidden = forbiddenKeys(this.store.schema, config);
     this.store.hidden = hidden;
+    this.store.requiredByRule = conditionalRequiredKeys(this.store.schema, config);
     const output = removeKeys(config, hidden);
 
     const tree = buildTree(this.store.schema, config, hidden);
@@ -252,6 +328,7 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
     this.tree = tree;
     this.index = index;
     this.config = output;
+    this.previewContext = { $implicit: output, config: output, valid: this.issues.length === 0, issues: this.issues };
     this.applyExpansion(index);
     // Si el nodo seleccionado acaba de ocultarse, se pasa al más cercano.
     this.selectedNode = this.selectedKey

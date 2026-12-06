@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "filter": {
+      "type": "object",
+      "title": "Filtro",
+      "description": "Propiedades pendientes de definir.",
+      "x-ui": {
+        "label": "Filtro",
+        "icon": "pi pi-filter"
+      },
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "COMBO",
+            "MULTISELECT",
+            "DATE",
+            "COMBO_DATE",
+            "TREE-SELECT"
+          ],
+          "default": "COMBO",
+          "description": "Tipo de filtro",
+          "x-ui": {
+            "label": "type"
+          }
+        },
+        "fhirpathCode": {
+          "$ref": "utils.schema.json#/$defs/fhirPathExpression",
+          "description": "Expresión FHIRPath del código (solo filtros COMBO y MULTISELECT).",
+          "x-ui": {
+            "label": "FHIRPath code"
+          }
+        },
+        "fhirpathValue": {
+          "$ref": "utils.schema.json#/$defs/fhirPathExpression",
+          "description": "Expresión FHIRPath del valor (solo filtros COMBO y MULTISELECT).",
+          "x-ui": {
+            "label": "FHIRPath value"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "allOf": [
+        {
+          "$comment": "fhirpathCode y fhirpathValue solo en filtros COMBO y MULTISELECT",
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "COMBO",
+                  "MULTISELECT"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "fhirpathCode": false,
+              "fhirpathValue": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}
