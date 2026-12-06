@@ -342,3 +342,93 @@
     background: $surface-hover;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Formulario compacto: letra y espacios más pequeños que los del tema.
+// Para ajustarlo desde la aplicación: --wg-editor-font-size y --wg-input-padding.
+// ---------------------------------------------------------------------------
+.wg-editor {
+  font-size: var(--wg-editor-font-size, 0.8125rem);
+
+  &__header {
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  &__icon {
+    font-size: 1.15rem;
+  }
+
+  &__titles h2 {
+    font-size: 1rem;
+  }
+
+  &__desc {
+    padding: 0.4rem 0 0.6rem;
+  }
+
+  // padding (no margin) arriba: el margen se colapsaba con el de la cabecera
+  // y "Name" quedaba pegado a ella.
+  .wg-form {
+    gap: 0.6rem;
+    margin: 0 0 1rem;
+    padding-top: 0.75rem;
+  }
+
+  .wg-field {
+    gap: 0.2rem;
+
+    > label {
+      font-size: 1em;
+    }
+  }
+
+  .wg-children__head h3 {
+    font-size: 0.95rem;
+  }
+
+  .wg-child {
+    padding: 0.4rem 0.75rem;
+  }
+
+  .wg-group__body {
+    gap: 0.6rem;
+  }
+
+  // Controles de PrimeNG: misma letra que el formulario y menos relleno.
+  // El contenedor del desplegable lleva .p-component (font-size: 1rem del tema):
+  // se hereda la del formulario para que su texto no salga más grande.
+  .p-dropdown.p-component,
+  .p-inputnumber.p-component {
+    font-size: inherit;
+  }
+
+  .p-inputtext,
+  .p-dropdown-label,
+  .p-inputnumber-input,
+  textarea {
+    font-size: 1em;
+    padding: var(--wg-input-padding, 0.4rem 0.6rem);
+  }
+
+  .p-dropdown .p-dropdown-trigger {
+    width: 2.25rem;
+  }
+
+  .p-inputswitch {
+    width: 2.5rem;
+    height: 1.4rem;
+
+    .p-inputswitch-slider::before {
+      width: 1rem;
+      height: 1rem;
+      left: 0.2rem;
+      margin-top: -0.5rem;
+    }
+
+    &.p-inputswitch-checked .p-inputswitch-slider::before {
+      transform: translateX(1.1rem);
+    }
+  }
+}

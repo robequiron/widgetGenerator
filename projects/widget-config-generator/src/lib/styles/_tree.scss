@@ -14,6 +14,35 @@
     min-width: 0;
   }
 
+  // Árbol compacto: letra y espacios más pequeños que los del tema.
+  // Para ajustarlo, cambia estas variables (o defínelas en la aplicación).
+  font-size: var(--wg-tree-font-size, 0.8125rem);
+
+  .p-tree-container .p-treenode {
+    padding: 0;
+  }
+
+  .p-tree-container .p-treenode .p-treenode-content {
+    padding: var(--wg-tree-row-padding, 0.15rem 0.35rem);
+
+    .p-tree-toggler {
+      width: 1.5rem;
+      height: 1.5rem;
+      margin-right: 0.25rem;
+    }
+
+    .p-treenode-icon {
+      margin-right: 0.35rem;
+      font-size: 0.875em;
+    }
+  }
+
+  .p-tree-filter-container .p-tree-filter {
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+    font-size: inherit;
+  }
+
   // Buscador fijo arriba al hacer scroll. Sin tocar padding ni márgenes:
   // el tema posiciona la lupa en absoluto respecto a este contenedor.
   // La sombra del color de fondo tapa los nodos que pasan por detrás.
@@ -36,7 +65,7 @@
   &__actions {
     display: inline-flex;
     flex-shrink: 0;
-    @include icon-button(1.75rem);
+    @include icon-button(1.5rem);
   }
 
   // La papelera solo aparece al pasar el ratón o con el nodo seleccionado
