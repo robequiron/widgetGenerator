@@ -11,7 +11,9 @@
 
   <!-- Propiedades simples (object y primitive) -->
   <form *ngIf="fields.length" [formGroup]="form" class="wg-form">
-    <div class="wg-field" *ngFor="let f of fields; trackBy: trackField">
+    <ng-container *ngFor="let f of fields; trackBy: trackField">
+    <!-- Oculto si una regla if/then del esquema lo prohíbe con los valores actuales -->
+    <div class="wg-field" *ngIf="!isHidden(f)">
       <label [for]="fieldId(f)">
         {{ f.label }}<span *ngIf="f.required" class="wg-req" title="Obligatorio">*</span>
       </label>
@@ -135,6 +137,7 @@
       <small class="p-error" *ngIf="errorText(f) as error">{{ error }}</small>
       <small class="wg-hint" *ngIf="f.description">{{ f.description }}</small>
     </div>
+    </ng-container>
   </form>
 
   <!-- Mapa propiedad-valor -->

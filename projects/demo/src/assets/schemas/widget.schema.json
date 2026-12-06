@@ -37,6 +37,7 @@
         },
         "wcTitle": {
           "type": "string",
+
           "description": "Título del web component"
         },
         "flgCreateElement": {
@@ -61,7 +62,7 @@
       "description": "Traducciones de los textos del widget.",
       "properties": {
         "es": {
-          "$ref": "#/$defs/keyValueMap",
+          "$ref": "#/$utils/keyValueMap",
           "description": "Traducciones al español",
           "x-ui": {
             "label": "Español (es)",
@@ -71,7 +72,7 @@
           }
         },
         "en": {
-          "$ref": "#/$defs/keyValueMap",
+          "$ref": "#/$utils/keyValueMap",
           "description": "Traducciones al inglés",
           "x-ui": {
             "label": "Inglés (en)",
@@ -86,6 +87,7 @@
     "config": { "$ref": "#/$defs/config" }
   },
   "required": ["name", "config"],
+  
   "allOf": [
     {
       "$comment": "vital-signs no admite columnas",
@@ -99,50 +101,7 @@
     }
   ],
 
-  "$util": {"fhirPathExpression": {
-      "type": "string",
-      "description": "Expresión FHIRPath.",
-      "x-ui": {
-        "widget": "fhirpath",
-        "placeholder": "Patient.name.given.first()"
-      }
-    },
-
-    "keyValueMap": {
-      "type": "object",
-      "additionalProperties": { "type": "string" },
-      "x-ui": {
-        "widget": "keyValue",
-        "keyLabel": "Propiedad",
-        "valueLabel": "Valor"
-      }
-    }},
   "$defs": {
-    "translationKey": {
-      "type": "string",
-      "description": "Clave de traducción. Su texto se obtiene de i18n.<idioma>.<clave>.",
-      "x-ui": { "widget": "translationKey", "i18nPath": "i18n", "placeholder": "label.delete" }
-    },
-
-    "fhirPathExpression": {
-      "type": "string",
-      "description": "Expresión FHIRPath.",
-      "x-ui": {
-        "widget": "fhirpath",
-        "placeholder": "Patient.name.given.first()"
-      }
-    },
-
-    "keyValueMap": {
-      "type": "object",
-      "additionalProperties": { "type": "string" },
-      "x-ui": {
-        "widget": "keyValue",
-        "keyLabel": "Propiedad",
-        "valueLabel": "Valor"
-      }
-    },
-
     "config": {
       "type": "object",
       "title": "Config",
@@ -154,13 +113,20 @@
           "description": "URL tal cual, sin transformar.",
           "x-ui": { "label": "urlSearch", "placeholder": "https://…" }
         },
+        "requestMethod": {
+          "type": "string",
+          "enum": ["GET", "POST"],
+          "default": "GET",
+          "description": "Método de la petición HTTP.",
+          "x-ui": { "label": "requestMethod" }
+        },
         "resourceType": {
           "type": "string",
           "description": "Tipo de recurso FHIR que se va a buscar.",
           "x-ui": { "label": "Resource type", "placeholder": "Patient" }
         },
         "criteriaSearch": {
-          "$ref": "#/$defs/keyValueMap",
+          "$ref": "#/$utils/keyValueMap",
           "description": "Criterios de búsqueda",
           "x-ui": { "label": "Criteria search", "icon": "pi pi-filter" }
         },
@@ -169,17 +135,50 @@
           "items": { "$ref": "#/$defs/fhirpathParams" },
           "x-ui": { "label": "FHIRPath params", "icon": "pi pi-directions" }
         },
+        "fhirpathParamsInBody" : {
+          "type": "boolean",
+          "default": false,
+          "description": "Si los parámetros FHIRPath se envían en el body de la petición.",
+          "x-ui": { "label": "fhirpathParamInBody" }
+        },
+        "propertyEntry" : {
+          "type": "string",
+          "description": "Propiedad del recurso FHIR que contiene la lista de elementos.",
+          "x-ui": { "label": "Property entry", "placeholder": "entry" }
+        },
+        "fhirpathEntry" : {
+          "$ref": "#/$utils/fhirPathExpression",
+          "description": "Expresión FHIRPath que obtiene la lista de elementos.",
+          "x-ui": { "label": "FHIRPath entry" }
+        },
         "elementsPerPage": {
           "type": "integer",
           "minimum": 1,
           "default": 5,
           "x-ui": { "label": "Elementos por página" }
         },
-        "elementsPerPageShare": {
+        "elementsPerPageSearch": {
           "type": "integer",
           "minimum": 1,
           "default": 5,
           "x-ui": { "label": "Elementos por página (share)" }
+        },
+        "elementsPerPageByFront": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5,
+          "x-ui": { "label": "Elementos por página (share)" }
+        },
+        "sortFhirpath": {
+          "$ref": "#/$utils/fhirPathExpression",
+          "description": "Expresión FHIRPath que obtiene el valor por el que se ordena la lista.",
+          "x-ui": { "label": "FHIRPath sort" }
+        },
+        "sortDesc": {
+          "type": "boolean",
+          "default": false,
+          "description": "Si el orden es descendente.",
+          "x-ui": { "label": "sortDesc" }
         },
         "hasScroll": {
           "type": "boolean",
@@ -235,7 +234,13 @@
             "addLabel": "Añadir filtro"
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {"required": ["sortFhirpath"]},
+          "else": {"properties": {"sortDesc": false}}
+        }
+      ]
     },
 
     "fhirpathParams": {
@@ -249,7 +254,7 @@
           "x-ui": { "label": "Nombre", "placeholder": "Nombre del parámetro" }
         },
         "fhirpathData": {
-          "$ref": "#/$defs/fhirPathExpression",
+          "$ref": "#/$utils/fhirPathExpression",
           "description": "Expresión FHIRPath que obtiene el valor.",
           "x-ui": { "label": "FHIRPath" }
         }
@@ -261,11 +266,6 @@
       "title": "Columna",
       "x-ui": { "label": "Columna", "icon": "pi pi-bars" },
       "properties": {
-        "attribute": {
-          "type": "string",
-          "description": "Atributo de la columna.",
-          "x-ui": { "label": "Column attribute", "placeholder": "p-text-center" }
-        },
         "columnClass": {
           "type": "string",
           "description": "Clase CSS de la columna.",
@@ -274,25 +274,72 @@
         "columnStyle": {
           "type": "string",
           "description": "Estilos css de la columna.",
-          "x-ui": { "label": "Column style", "placeholder": "p-text-center" }
+          "x-ui": { "label": "columnStyle", "placeholder": "p-text-center" }
         },
         "fhirpathColumnStyle": {
+          "$ref": "#/$utils/fhirPathExpression",
+          "description": "Se obtiene el estilo de la columna a partir de una expresión FHIRPath."
+        },
+        "fhirPathCondition": { "$ref": "#/$utils/fhirPathCondition" },
+        "columnLabelHeader": {
+          "$ref": "#/$utils/translationKey",
+          "description": "Label de la cabecera de la columna.",
+          "x-ui": { "label": "columLabelHeader", "placeholder": "label.header" }
+        },
+        "columnLabelConf": {
+          "$ref": "#/$utils/translationKey",
+          "description": "Clave de traducción del label de la columna.",
+          "x-ui": {
+            "label": "Indica el label para la configuración de visualizacion o no de columna",
+            "placeholder": "label.delete"
+          }
+        },
+        "columnTooltip": {
+          "$ref": "#/$utils/translationKey",
+          "description": "Tooltip de la columna.",
+          "x-ui": { "label": "Column tooltip", "placeholder": "tooltip.column" }
+        },
+       
+        "visible": { "$ref": "#/$utils/visible" },
+        "id": {
           "type": "string",
-          "description": "Se obtiene el estilo de la columna a partir de una expresión FHIRPath.",
+          "description": "Identificador de la columna.",
           "x-ui": {
-            "widget": "fhirpath",
-            "placeholder": "Patient.name.given.first()"
+            "label": "Id",
+            "placeholder": "Identificador de la columna"
           }
         },
-        "fhirPathCondition": {
-          "$ref": "#/$defs/fhirPathExpression",
-          "description": "Expresión FHIRPath que decide si se muestra la columna.",
+        "orderField": {
+          "type": "string",
+          "description": "Campo por el que se ordena la columna.",
           "x-ui": {
-            "label": "FHIRPath condition",
-            "placeholder": "Patient.active = true"
+            "label": "orderField",
+            "placeholder": "Campo de ordenación"
           }
         },
-        "columnField": {
+        "order": {
+          "$ref": "#/$utils/order",
+          "description": "Orden de la columna."
+        },
+        "isEmpty": {
+          "type": "boolean",
+          "default": false,
+          "description": "Si la columna está vacía.",
+          "x-ui": { "label": "isEmpty" }
+        },
+        "selected": {
+          "type": "boolean",
+          "default": false,
+          "description": "Si la columna está seleccionada.",
+          "x-ui": { "label": "selected" }
+        },
+        "showComposendColumnLabel": {
+          "type": "boolean",
+          "default": false,
+          "description": "Si se muestra el label de la columna compuesta.",
+          "x-ui": { "label": "showComposendColumnLabel" }
+        },
+         "columnFields": {
           "type": "array",
           "description": "Array de campos o array de grupos de campos, sin mezclar.",
           "items": {
@@ -312,7 +359,7 @@
           }
         }
       },
-      "required": ["columnField"]
+      "required": ["columnFields"]
     },
 
     "field": {
@@ -326,23 +373,18 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["normal", "day", "icon", "label"],
+          "enum": ["Normal", "date", "icon", "label"],
           "default": "normal",
-          "x-ui": { "label": "Tipo" }
+          "description": "Tipo de campo",
+          "x-ui": { "label": "type" }
         },
-        "fhirPath": {
-          "$ref": "#/$defs/fhirPathExpression",
-          "description": "Expresión FHIRPath que obtiene el valor.",
-          "x-ui": { "label": "FHIRPath" }
+        "attribute": {
+          "$ref": "#/$utils/attribute",
+          "description": "Atributo del campo."
         },
-        "fhirPathCondition": {
-          "$ref": "#/$defs/fhirPathExpression",
-          "description": "Expresión FHIRPath que decide si se muestra el campo.",
-          "x-ui": {
-            "label": "FHIRPath condition",
-            "placeholder": "Patient.active = true"
-          }
-        }
+        "fhirpath": { "$ref": "#/$utils/fhirPathExpression" },
+        "fhirPathCondition": { "$ref": "#/$utils/fhirPathCondition" },
+        "visible": { "$ref": "#/$utils/visible" }
       },
       "required": ["type"]
     },
@@ -380,7 +422,94 @@
       "title": "Filtro",
       "description": "Propiedades pendientes de definir.",
       "x-ui": { "label": "Filtro", "icon": "pi pi-filter" },
-      "properties": {}
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["COMBO", "MULTISELECT", "DATE", "COMBO_DATE", "TREE-SELECT"],
+          "default": "COMBO",
+          "description": "Tipo de filtro",
+          "x-ui": { "label": "type" }
+        },
+        "fhirpathCode": {
+          "$ref": "#/$utils/fhirPathExpression",
+          "description": "Expresión FHIRPath del código (solo filtros COMBO y MULTISELECT).",
+          "x-ui": { "label": "FHIRPath code" }
+        },
+        "fhirpathValue": {
+          "$ref": "#/$utils/fhirPathExpression",
+          "description": "Expresión FHIRPath del valor (solo filtros COMBO y MULTISELECT).",
+          "x-ui": { "label": "FHIRPath value" }
+        }
+      },
+      "required": ["type"],
+      "allOf": [
+        {
+          "$comment": "fhirpathCode y fhirpathValue solo en filtros COMBO y MULTISELECT",
+          "if": { "properties": { "type": { "enum": ["COMBO", "MULTISELECT"] } } },
+          "else": { "properties": { "fhirpathCode": false, "fhirpathValue": false } }
+        }
+      ]
+    }
+  },
+
+
+
+
+
+  "$utils": {
+    "fhirPathExpression": {
+      "type": "string",
+      "description": "Expresión FHIR.",
+      "x-ui": {
+        "widget": "fhirpath",
+        "placeholder": "Patient.name.given.first()"
+      }
+    },
+    "fhirPathCondition": {
+      "type": "string",
+      "description": "Expresión FHIRPath condicional.",
+      "x-ui": {
+        "label": "fhirpathcondition",
+        "placeholder": "Patient.active = true"
+      }
+    },
+    "translationKey": {
+      "type": "string",
+      "description": "Clave de traducción. Su texto se obtiene de i18n.<idioma>.<clave>.",
+      "x-ui": {
+        "widget": "translationKey",
+        "i18nPath": "i18n",
+        "placeholder": "label.delete"
+      }
+    },
+    "attribute": {
+      "type": "string",
+      "x-ui": {
+        "label": " attribute",
+        "placeholder": "p-text-center"
+      }
+    },
+    "visible": {
+      "type": "boolean",
+      "default": true,
+      "description": "Si el elemento se muestra.",
+      "x-ui": { "label": "Visible" }
+    },
+    "order": {
+      "type": "string",
+      "enum": ["NONE", "asc", "desc"],
+      "default": "asc",
+      "description": "Orden de la columna.",
+      "x-ui": { "label": "order" }
+    },
+    "keyValueMap": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "x-ui": {
+        "widget": "keyValue",
+        "keyLabel": "Propiedad",
+        "valueLabel": "Valor"
+      }
     }
   }
 }

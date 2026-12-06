@@ -310,6 +310,11 @@ export function forbiddenKeys(root: JsonSchema, value: unknown): Set<string> {
         }
       }
     }
+    // También dentro de los elementos de un array (p. ej. cada filtro de "filters")
+    if (kindOf(s) === 'array' && Array.isArray(val)) {
+      const options = itemOptions(root, s);
+      val.forEach((item, i) => visit(matchOption(options, item), item, [...path, i]));
+    }
   };
   visit(root, value, []);
   return out;

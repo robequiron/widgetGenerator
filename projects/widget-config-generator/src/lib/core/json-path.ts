@@ -94,11 +94,23 @@ export function keyToPath(key: string): string[] {
     .map(segment => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
 }
 
+/** Ruta con índices numéricos donde el valor es un array ("0" → 0). */
+function typedPath(value: unknown, segments: string[]): JsonPath {
+  const path: JsonPath = [];
+  let current: unknown = value;
+  for (const segment of segments) {
+    const step = Array.isArray(current) ? Number(segment) : segment;
+    path.push(step);
+    current = getIn(current, [step]);
+  }
+  return path;
+}
+
 /** Quita del valor todas las rutas indicadas (claves "#/..."). */
 export function removeKeys(value: unknown, keys: Iterable<string>): unknown {
   let out = value;
   for (const key of keys) {
-    const path = keyToPath(key);
+    const path = typedPath(out, keyToPath(key));
     if (path.length && getIn(out, path) !== undefined) {
       out = removeIn(out, path);
     }

@@ -181,6 +181,14 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
     }
   }
 
+  /**
+   * ¿Lo prohíbe ahora una regla if/then del esquema? Se evalúa en cada cambio,
+   * así que al cambiar p. ej. el "type" de un filtro, el campo aparece o desaparece al momento.
+   */
+  isHidden(field: FieldDef): boolean {
+    return this.store.hidden.has(pathToKey([...this.node.data.path, field.key]));
+  }
+
   datalistId(field: FieldDef): string {
     return `${this.fieldId(field)}-keys`;
   }
@@ -199,9 +207,8 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
 
     switch (kind) {
       case 'object':
-        this.fields = fieldDefs(this.store.schema, schema).filter(
-          field => !this.store.hidden.has(pathToKey([...path, field.key]))
-        );
+        // Todos los campos: la visibilidad se decide en vivo con isHidden()
+        this.fields = fieldDefs(this.store.schema, schema);
         this.buildForm(this.store.get<Record<string, unknown>>(path) ?? {}, value =>
           this.store.mergeFields(path, value)
         );
