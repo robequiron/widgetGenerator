@@ -49,6 +49,7 @@ const RESOURCE_STORAGE_KEY = 'widget-generator.fhirpath-resource';
       (visibleChange)="!$event && closeEvaluator()"
       [modal]="true"
       [dismissableMask]="true"
+      [maximizable]="true"
       [style]="{ width: '80vw' }"
       [breakpoints]="{ '960px': '96vw' }">
       <fpe-evaluator

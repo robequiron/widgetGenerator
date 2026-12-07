@@ -2,8 +2,9 @@
 
 // Panel derecho: formulario del nodo seleccionado
 
+// Ocupa todo el ancho del panel (antes tenía max-width: 720px y dejaba un hueco a la derecha).
 .wg-editor {
-  max-width: 720px;
+  width: 100%;
 
   // Cabecera fija arriba al hacer scroll
   &__header {
@@ -409,11 +410,25 @@
   .p-inputnumber-input,
   textarea {
     font-size: 1em;
-    padding: var(--wg-input-padding, 0.4rem 0.6rem);
+    padding: var(--wg-input-padding, 0.4rem 0.8rem);
   }
 
   .p-dropdown .p-dropdown-trigger {
     width: 2.25rem;
+  }
+
+  // Campos con icono a la izquierda (clave de traducción 🌐): el relleno compacto
+  // de arriba quitaba el hueco que el tema deja para el icono.
+  .p-input-icon-left {
+    > i:first-of-type {
+      left: 0.6rem;
+      font-size: 0.95em;
+      margin-top: -0.475em;
+    }
+
+    > .p-inputtext {
+      padding-left: 1.9rem;
+    }
   }
 
   .p-inputswitch {
@@ -429,6 +444,71 @@
 
     &.p-inputswitch-checked .p-inputswitch-slider::before {
       transform: translateX(1.1rem);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Botones compactos, en proporción con la letra del formulario (13px).
+// ---------------------------------------------------------------------------
+.wg-editor,
+.wg-toolbar {
+  // Botones con texto ("Añadir…", "Añadir par", "Nueva", claves conocidas)
+  .p-button:not(.p-button-icon-only) {
+    font-size: var(--wg-editor-font-size, 0.8125rem);
+    padding: var(--wg-button-padding, 0.3rem 0.7rem);
+    gap: 0;
+
+    .p-button-icon {
+      font-size: 0.85em;
+    }
+
+    .p-button-icon-left {
+      margin-right: 0.4rem;
+    }
+  }
+}
+
+.wg-editor {
+  // Botones solo con icono (papelera, quitar…) dentro del formulario
+  // (sin las flechas del campo numérico: con 2rem cada una, el campo crecía a 4rem)
+  .p-button.p-button-icon-only:not(.wg-bool__clear):not(.p-inputnumber-button) {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+  }
+
+  // Botón pegado a un campo (▶ del FHIRPath): misma altura que el campo
+  .p-inputgroup > .p-button.p-button-icon-only {
+    width: 2.25rem;
+    height: auto;
+  }
+}
+
+// Placeholders en un gris más suave que el texto secundario.
+// Ajustable desde la aplicación con --wg-placeholder-color.
+.wg-editor {
+  .p-inputtext::placeholder,
+  textarea::placeholder {
+    color: var(--wg-placeholder-color, var(--surface-400, #aab2bb));
+    opacity: 1;
+  }
+
+  .p-dropdown .p-dropdown-label.p-placeholder {
+    color: var(--wg-placeholder-color, var(--surface-400, #aab2bb));
+  }
+}
+
+// Campo numérico: flechas compactas, cada una la mitad de la altura del campo
+.wg-editor .p-inputnumber-buttons-stacked {
+  .p-inputnumber-button-group .p-button.p-inputnumber-button {
+    width: 2rem;
+    height: auto;
+    padding: 0;
+    flex: 1 1 0;
+
+    .p-button-icon {
+      font-size: 0.75em;
     }
   }
 }
