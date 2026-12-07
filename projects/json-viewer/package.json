@@ -1,6 +1,6 @@
 {
   "name": "json-viewer",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Visor de JSON de solo lectura para Angular 15: plegado por bloques, resaltado de sintaxis, selección y marcas de error. Sin dependencias.",
   "peerDependencies": {
     "@angular/common": "^15.2.0",

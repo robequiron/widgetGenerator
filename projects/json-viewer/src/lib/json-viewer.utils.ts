@@ -214,6 +214,7 @@ export function findDuplicateKeys(text: string): DuplicateKey[] {
 /** Mensaje para las claves repetidas, o null si no hay ninguna. */
 export function duplicateKeysError(text: string): string | null {
   const duplicates = findDuplicateKeys(text);
+  //Si no hay línea duplicada retornamos null null;
   if (!duplicates.length) return null;
   const [first] = duplicates;
   const where = first.path ? ` en ${first.path}` : '';

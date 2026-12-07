@@ -208,9 +208,14 @@
     }
   }
 
+  // Barra fija abajo mientras se desplaza el texto. "bottom: 0" la deja encima del
+  // relleno inferior del contenedor con scroll, y por ese hueco asomaba el textarea:
+  // la sombra del mismo color que el fondo lo tapa (hasta 1.5rem por debajo).
   &__bar {
     position: sticky;
     bottom: 0;
+    z-index: 1;
+    box-shadow: 0 1.5rem 0 var(--jv-gutter-bg);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
