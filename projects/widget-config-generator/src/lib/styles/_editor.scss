@@ -512,3 +512,61 @@
     }
   }
 }
+
+// Campo con varios tipos (oneOf): selector segmentado + control de la opción
+.wg-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+
+  &__options {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0;
+  }
+
+  &__option {
+    @include reset-button;
+    padding: 0.25rem 0.7rem;
+    border: $border;
+    background: $surface-card;
+    color: $text-secondary;
+    font: inherit;
+    cursor: pointer;
+
+    & + & {
+      margin-left: -1px;
+    }
+
+    &:first-child {
+      border-radius: $radius 0 0 $radius;
+    }
+
+    &:nth-last-child(1 of .wg-choice__option) {
+      border-radius: 0 $radius $radius 0;
+    }
+
+    &:hover {
+      background: $surface-hover;
+    }
+
+    &--active,
+    &--active:hover {
+      position: relative;
+      border-color: $primary;
+      background: $highlight-bg;
+      color: $primary;
+      font-weight: 600;
+    }
+  }
+
+  &__options .wg-bool__clear {
+    margin-left: 0.35rem;
+  }
+
+  &__node {
+    border: $border;
+    border-radius: $radius;
+  }
+}

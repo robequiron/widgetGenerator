@@ -10,7 +10,22 @@ export type FieldControl =
   | 'number'
   | 'boolean'
   | 'select'
-  | 'const';
+  | 'const'
+  | 'choice';
+
+/**
+ * Una opción de un campo con varios tipos posibles (oneOf / anyOf en la propiedad),
+ * p. ej. un operador que puede ser texto, booleano u objeto.
+ */
+export interface FieldChoice {
+  /** Texto del selector: title o x-ui.label de la opción (si no, según su tipo). */
+  label: string;
+  schema: JsonSchema;
+  /** 'primitive': se edita en el propio campo; 'object' / 'array' / 'keyValue': como nodo del árbol. */
+  kind: 'primitive' | 'object' | 'array' | 'keyValue';
+  /** Control con el que se edita una opción simple (texto, booleano, número, lista…). */
+  field?: FieldDef;
+}
 
 export interface FieldOption {
   label: string;
@@ -28,6 +43,8 @@ export interface FieldDef {
   schema: JsonSchema;
   /** Sección del formulario (x-ui.group), si la tiene. */
   group?: string;
+  /** Solo en control 'choice': las opciones del oneOf/anyOf. */
+  choices?: FieldChoice[];
 }
 
 /** Petición para abrir el evaluador FHIRPath sobre un campo. */

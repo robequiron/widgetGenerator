@@ -30,6 +30,12 @@ export class WidgetConfigStore {
    * (claves "#/..."). Las calcula el generador; el formulario les pone el asterisco.
    */
   requiredByRule = new Set<string>();
+  /**
+   * Opción elegida en los campos con varios tipos (oneOf), por clave ("#/config/operator").
+   * Hace falta mientras el valor está vacío: p. ej. al elegir "Objeto", el {} vacío no
+   * aparece en el JSON, pero el nodo del árbol sí debe aparecer para rellenarlo.
+   */
+  readonly choices = new Map<string, number>();
 
   readonly config$ = this.state.asObservable();
 

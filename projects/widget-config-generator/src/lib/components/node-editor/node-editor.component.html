@@ -11,16 +11,8 @@
 
   <!-- Propiedades simples (object y primitive) -->
   <form *ngIf="fields.length || fieldGroups.length" [formGroup]="form" class="wg-form">
-    <!-- Un campo del formulario (se reutiliza dentro y fuera de las secciones) -->
-    <ng-template #fieldTpl let-f>
-    <!-- Oculto si una regla if/then del esquema lo prohíbe con los valores actuales -->
-    <div class="wg-field" *ngIf="!isHidden(f)">
-      <label [for]="fieldId(f)">
-        {{ f.label }}<span *ngIf="isRequired(f)" class="wg-req" title="Obligatorio">*</span>
-        <!-- Nombre real de la propiedad en el JSON (no en un valor suelto de un array) -->
-        <span *ngIf="kind === 'object' && f.label !== f.key" class="wg-field__key">({{ f.key }})</span>
-      </label>
-
+    <!-- Control de un campo según su tipo (lo usan fieldTpl y las opciones de 'choice') -->
+    <ng-template #controlTpl let-f>
       <ng-container [ngSwitch]="f.control">
         <p-dropdown
           *ngSwitchCase="'select'"
@@ -143,6 +135,48 @@
           </ng-template>
         </div>
 
+        <!-- Varios tipos (oneOf): selector y debajo el control de la opción elegida -->
+        <div *ngSwitchCase="'choice'" class="wg-choice">
+          <div class="wg-choice__options" role="radiogroup" [attr.aria-label]="'Tipo de ' + f.label">
+            <button
+              *ngFor="let c of f.choices; let i = index"
+              type="button"
+              role="radio"
+              class="wg-choice__option"
+              [class.wg-choice__option--active]="choiceIndex(f) === i"
+              [attr.aria-checked]="choiceIndex(f) === i"
+              (click)="selectChoice(f, i)">{{ c.label }}</button>
+            <button
+              *ngIf="choiceIndex(f) >= 0 && !isRequired(f)"
+              pButton
+              type="button"
+              icon="pi pi-times"
+              class="p-button-text p-button-rounded p-button-secondary p-button-sm wg-bool__clear"
+              pTooltip="Quitar del JSON"
+              tooltipPosition="right"
+              [attr.aria-label]="'Quitar ' + f.key + ' del JSON'"
+              (click)="clearChoice(f)"></button>
+          </div>
+          <ng-container *ngIf="activeChoice(f) as c">
+            <!-- Opción simple: su control escribe en la misma propiedad -->
+            <ng-container *ngIf="c.field; else choiceNode">
+              <ng-container *ngTemplateOutlet="controlTpl; context: { $implicit: c.field }"></ng-container>
+            </ng-container>
+            <!-- Opción objeto/array: se edita en su nodo del árbol -->
+            <ng-template #choiceNode>
+              <button
+                *ngIf="choiceChild(f) as child"
+                type="button"
+                class="wg-child wg-choice__node"
+                (click)="selectChild.emit(child)">
+                <i [ngClass]="child.icon ?? 'pi pi-folder'"></i>
+                <span>Editar {{ c.label | lowercase }}</span>
+                <i class="pi pi-angle-right"></i>
+              </button>
+            </ng-template>
+          </ng-container>
+        </div>
+
         <input *ngSwitchCase="'const'" pInputText [id]="fieldId(f)" [formControlName]="f.key" />
 
         <input
@@ -152,6 +186,19 @@
           [formControlName]="f.key"
           [placeholder]="f.placeholder ?? ''" />
       </ng-container>
+    </ng-template>
+
+    <!-- Un campo del formulario (se reutiliza dentro y fuera de las secciones) -->
+    <ng-template #fieldTpl let-f>
+    <!-- Oculto si una regla if/then del esquema lo prohíbe con los valores actuales -->
+    <div class="wg-field" *ngIf="!isHidden(f)">
+      <label [for]="fieldId(f)">
+        {{ f.label }}<span *ngIf="isRequired(f)" class="wg-req" title="Obligatorio">*</span>
+        <!-- Nombre real de la propiedad en el JSON (no en un valor suelto de un array) -->
+        <span *ngIf="kind === 'object' && f.label !== f.key" class="wg-field__key">({{ f.key }})</span>
+      </label>
+
+      <ng-container *ngTemplateOutlet="controlTpl; context: { $implicit: f }"></ng-container>
 
       <small class="p-error" *ngIf="errorText(f) as error">{{ error }}</small>
       <small class="wg-hint" *ngIf="f.description">{{ f.description }}</small>

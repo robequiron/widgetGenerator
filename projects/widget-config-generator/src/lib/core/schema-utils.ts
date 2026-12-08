@@ -126,7 +126,22 @@ export function matchOption(options: JsonSchema[], value: unknown): JsonSchema {
     return kind === valueKind;
   });
   const candidates = sameKind.length ? sameKind : options;
-  if (candidates.length === 1 || valueKind !== 'object') {
+  if (candidates.length === 1) {
+    return candidates[0];
+  }
+  if (valueKind === 'primitive') {
+    // Entre valores simples: primero la opción cuyo enum/const lo contiene,
+    // después la de su mismo tipo (texto, booleano, número).
+    const byEnum = candidates.find(o => ('const' in o && o.const === value) || o.enum?.includes(value));
+    if (byEnum) return byEnum;
+    const jsType = typeof value;
+    const byType = candidates.find(o => {
+      const t = primaryType(o);
+      return t === jsType || (jsType === 'number' && t === 'integer');
+    });
+    return byType ?? candidates[0];
+  }
+  if (valueKind !== 'object') {
     return candidates[0];
   }
   const record = value as Record<string, unknown>;
@@ -205,12 +220,67 @@ export function fieldDefFor(key: string, schema: JsonSchema, required: boolean):
   };
 }
 
+/**
+ * Opciones de una propiedad con varios tipos posibles: oneOf (o anyOf) sin "type" propio.
+ *   "operator": { "oneOf": [ { "type": "string" }, { "type": "boolean" }, { "type": "object", ... } ] }
+ * Devuelve null si la propiedad no es de este tipo (p. ej. un array con items.oneOf no cuenta).
+ */
+export function choiceOptions(root: JsonSchema, schema: JsonSchema): JsonSchema[] | null {
+  const list = schema.oneOf ?? schema.anyOf;
+  if (!list?.length || kindOf(schema) !== 'primitive' || 'const' in schema || schema.enum) {
+    return null;
+  }
+  return list.map(option => {
+    const resolved = resolveSchema(root, option);
+    // Las x-ui de la propiedad (grupo, icono…) valen para todas sus opciones.
+    return { ...resolved, 'x-ui': { ...schema['x-ui'], ...resolved['x-ui'] } };
+  });
+}
+
+const CHOICE_TYPE_LABELS: Record<string, string> = {
+  string: 'Texto',
+  boolean: 'Sí / No',
+  integer: 'Número',
+  number: 'Número',
+  object: 'Objeto',
+  array: 'Lista'
+};
+
+/** Campo con selector de tipo: una opción por cada elemento del oneOf/anyOf. */
+function choiceFieldDef(key: string, prop: JsonSchema, options: JsonSchema[], required: boolean): FieldDef {
+  const base = fieldDefFor(key, prop, required);
+  return {
+    ...base,
+    control: 'choice',
+    options: undefined,
+    choices: options.map(option => {
+      const kind = kindOf(option);
+      const type = primaryType(option) ?? (kind === 'primitive' ? 'string' : kind);
+      return {
+        label: option.title ?? option['x-ui']?.label ?? CHOICE_TYPE_LABELS[type] ?? type,
+        schema: option,
+        kind,
+        // Mismo nombre de propiedad: el control escribe en el mismo campo del JSON.
+        field:
+          kind === 'primitive'
+            ? { ...fieldDefFor(key, option, required), label: base.label, description: undefined }
+            : undefined
+      };
+    })
+  };
+}
+
 /** Campos del formulario de un objeto: sus propiedades simples (no objetos, arrays ni mapas). */
 export function fieldDefs(root: JsonSchema, objectSchema: JsonSchema): FieldDef[] {
   const required = objectSchema.required ?? [];
   return orderedProperties(root, objectSchema)
     .filter(([, prop]) => kindOf(prop) === 'primitive')
-    .map(([key, prop]) => fieldDefFor(key, prop, required.includes(key)));
+    .map(([key, prop]) => {
+      const options = choiceOptions(root, prop);
+      return options
+        ? choiceFieldDef(key, prop, options, required.includes(key))
+        : fieldDefFor(key, prop, required.includes(key));
+    });
 }
 
 /** Propiedades que son nodos del árbol: objetos, arrays y mapas propiedad-valor. */

@@ -305,7 +305,7 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
     this.store.requiredByRule = conditionalRequiredKeys(this.store.schema, config);
     const output = removeKeys(config, hidden);
 
-    const tree = buildTree(this.store.schema, config, hidden);
+    const tree = buildTree(this.store.schema, config, hidden, this.store.choices);
     const index = indexTree(tree);
 
     if (this.firstBuild) {

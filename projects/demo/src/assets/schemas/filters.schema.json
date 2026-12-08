@@ -12,13 +12,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": [
-            "COMBO",
-            "MULTISELECT",
-            "DATE",
-            "COMBO_DATE",
-            "TREE-SELECT"
-          ],
+          "enum": ["COMBO", "MULTISELECT", "DATE", "COMBO_DATE", "TREE-SELECT"],
           "default": "COMBO",
           "description": "Tipo de filtro",
           "x-ui": {
@@ -38,21 +32,32 @@
           "x-ui": {
             "label": "FHIRPath value"
           }
+        },
+        "operator": {
+          "title": "Operador",
+          "oneOf": [
+            { "type": "string", "enum": ["eq", "ne", "gt", "lt", "contains"] },
+            { "type": "boolean" },
+            {
+              "title": "Avanzado",
+              "type": "object",
+              "properties": {
+                "type": { "type": "string", "enum": ["eq", "ne", "gt", "lt"] },
+                "value": { "type": "string" }
+              },
+              "required": ["type"]
+            }
+          ]
         }
       },
-      "required": [
-        "type"
-      ],
+      "required": ["type"],
       "allOf": [
         {
           "$comment": "fhirpathCode y fhirpathValue solo en filtros COMBO y MULTISELECT",
           "if": {
             "properties": {
               "type": {
-                "enum": [
-                  "COMBO",
-                  "MULTISELECT"
-                ]
+                "enum": ["COMBO", "MULTISELECT"]
               }
             }
           },

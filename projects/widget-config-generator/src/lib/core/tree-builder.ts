@@ -1,7 +1,7 @@
 import { JsonSchema } from '../models/schema.model';
 import { ConfigTreeNode, JsonPath, NodeKind } from '../models/tree.model';
 import { pathToKey, ROOT_KEY } from './json-path';
-import { childProperties, itemOptions, kindOf, labelOf, matchOption, resolveSchema } from './schema-utils';
+import { choiceOptions, itemOptions, kindOf, labelOf, matchOption, orderedProperties, resolveSchema } from './schema-utils';
 
 const DEFAULT_ICONS: Record<NodeKind, string> = {
   object: 'pi pi-folder',
@@ -35,7 +35,8 @@ function buildNode(
   path: JsonPath,
   label: string,
   removable: boolean,
-  hidden: Set<string>
+  hidden: Set<string>,
+  choices: Map<string, number>
 ): ConfigTreeNode {
   const kind = kindOf(schema);
   const node: ConfigTreeNode = {
@@ -48,12 +49,17 @@ function buildNode(
 
   if (kind === 'object') {
     const record = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-    for (const [key, prop] of childProperties(root, schema)) {
+    for (const [key, prop] of orderedProperties(root, schema)) {
       const childPath = [...path, key];
       if (hidden.has(pathToKey(childPath))) {
         continue; // prohibida por una regla condicional del esquema
       }
-      node.children.push(buildNode(root, prop, record[key], childPath, labelOf(prop, key), false, hidden));
+      const childSchema = childSchemaOf(root, prop, record[key], choices.get(pathToKey(childPath)));
+      if (childSchema) {
+        node.children.push(
+          buildNode(root, childSchema, record[key], childPath, labelOf(prop, key), false, hidden, choices)
+        );
+      }
     }
   } else if (kind === 'array') {
     const items = Array.isArray(value) ? value : [];
@@ -70,7 +76,7 @@ function buildNode(
     items.forEach((item, i) => {
       const itemSchema = matchOption(options, item);
       node.children.push(
-        buildNode(root, itemSchema, item, [...path, i], itemLabel(itemSchema, item, i), true, hidden)
+        buildNode(root, itemSchema, item, [...path, i], itemLabel(itemSchema, item, i), true, hidden, choices)
       );
     });
   } else if (kind === 'keyValue') {
@@ -83,12 +89,40 @@ function buildNode(
 }
 
 /**
+ * Esquema del nodo hijo de una propiedad, o undefined si es un campo simple del formulario.
+ * Una propiedad con varios tipos (oneOf) es nodo solo cuando su opción actual es un
+ * objeto/array: la del valor que tiene o, si está vacía, la elegida en el selector.
+ */
+function childSchemaOf(
+  root: JsonSchema,
+  prop: JsonSchema,
+  value: unknown,
+  chosen: number | undefined
+): JsonSchema | undefined {
+  if (kindOf(prop) !== 'primitive') {
+    return prop;
+  }
+  const options = choiceOptions(root, prop);
+  if (!options) {
+    return undefined;
+  }
+  const empty = value === undefined || value === null || value === '';
+  const option = empty ? (chosen !== undefined ? options[chosen] : undefined) : matchOption(options, value);
+  return option && kindOf(option) !== 'primitive' ? option : undefined;
+}
+
+/**
  * Construye el árbol completo a partir del esquema y del JSON actual.
  * `hidden`: claves de propiedades que no deben aparecer (reglas if/then del esquema).
  */
-export function buildTree(rootSchema: JsonSchema, config: unknown, hidden = new Set<string>()): ConfigTreeNode[] {
+export function buildTree(
+  rootSchema: JsonSchema,
+  config: unknown,
+  hidden = new Set<string>(),
+  choices = new Map<string, number>()
+): ConfigTreeNode[] {
   const resolved = resolveSchema(rootSchema, rootSchema);
-  return [buildNode(rootSchema, resolved, config, [], labelOf(resolved, 'Widget'), false, hidden)];
+  return [buildNode(rootSchema, resolved, config, [], labelOf(resolved, 'Widget'), false, hidden, choices)];
 }
 
 export function indexTree(nodes: ConfigTreeNode[], index = new Map<string, ConfigTreeNode>()): Map<string, ConfigTreeNode> {

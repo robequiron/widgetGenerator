@@ -5,15 +5,17 @@ import { pathToKey } from '../../core/json-path';
 import {
   addButtonLabel,
   childProperties,
+  createDefault,
   fieldDefFor,
   fieldDefs,
   I18nLanguage,
   i18nLanguages,
+  matchOption,
   primaryType,
   resolveSchema
 } from '../../core/schema-utils';
 import { KnownKey } from '../key-value-editor/key-value-editor.component';
-import { FhirPathEvaluateRequest, FieldDef } from '../../models/field.model';
+import { FhirPathEvaluateRequest, FieldChoice, FieldDef } from '../../models/field.model';
 import { JsonSchema } from '../../models/schema.model';
 import { AddOption, AddRequest, ConfigTreeNode, NodeKind } from '../../models/tree.model';
 import { WidgetConfigStore } from '../../services/widget-config.store';
@@ -174,6 +176,55 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
     });
   }
 
+  // ---- Campos con varios tipos (oneOf): selector + control de la opción elegida ----
+
+  private choiceKey(field: FieldDef): string {
+    return pathToKey([...this.node.data.path, field.key]);
+  }
+
+  /**
+   * Opción activa: la que corresponde al valor actual; si el campo está vacío,
+   * la última elegida en el selector (-1 si ninguna: la propiedad no está en el JSON).
+   */
+  choiceIndex(field: FieldDef): number {
+    const choices = field.choices ?? [];
+    const value = this.form.get(field.key)?.value;
+    if (value !== null && value !== undefined && value !== '') {
+      const option = matchOption(choices.map(c => c.schema), value);
+      return choices.findIndex(c => c.schema === option);
+    }
+    return this.store.choices.get(this.choiceKey(field)) ?? -1;
+  }
+
+  activeChoice(field: FieldDef): FieldChoice | undefined {
+    return field.choices?.[this.choiceIndex(field)];
+  }
+
+  /** Cambia de tipo: el valor pasa a ser el por defecto de la nueva opción. */
+  selectChoice(field: FieldDef, index: number): void {
+    if (index === this.choiceIndex(field)) {
+      return;
+    }
+    const choice = field.choices?.[index];
+    if (!choice) {
+      return;
+    }
+    this.store.choices.set(this.choiceKey(field), index);
+    const value = createDefault(this.store.schema, choice.schema);
+    this.form.get(field.key)?.setValue(value ?? null);
+  }
+
+  /** Quita el valor y la opción elegida: la propiedad desaparece del JSON. */
+  clearChoice(field: FieldDef): void {
+    this.store.choices.delete(this.choiceKey(field));
+    this.form.get(field.key)?.setValue(null);
+  }
+
+  /** Nodo del árbol de la opción objeto/array, para editarla. */
+  choiceChild(field: FieldDef): ConfigTreeNode | undefined {
+    return this.childByKey(field.key);
+  }
+
   // ---- Campos traducibles (widget "translationKey") ----
 
   /** Ruta de las traducciones en el JSON para un campo traducible. */
@@ -318,6 +369,8 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
     // Propiedades objeto/array con sección (p. ej. tooltipList en "Tooltip")
     this.groupedChildKeys = new Set();
     if (this.kind === 'object') {
+      // La opción objeto de un campo con varios tipos se abre desde el propio campo.
+      this.fields.filter(f => f.control === 'choice').forEach(f => this.groupedChildKeys.add(f.key));
       for (const [key, prop] of childProperties(this.store.schema, schema)) {
         const id = prop['x-ui']?.group;
         if (id) {
