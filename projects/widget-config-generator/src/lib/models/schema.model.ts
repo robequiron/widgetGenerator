@@ -55,6 +55,12 @@ export interface XUi {
   groups?: Record<string, XUiGroup>;
   /** Oculta la propiedad en árbol y formulario (sigue en el JSON). */
   hidden?: boolean;
+  /**
+   * Propiedad "solo de pantalla": se edita en el formulario y cuenta para las reglas
+   * if/then (p. ej. un selector Catálogo / URL que muestra unos campos u otros),
+   * pero nunca se escribe en el JSON de salida. Al abrir un JSON se deduce sola.
+   */
+  virtual?: boolean;
   /** Orden de aparición; las propiedades sin orden van después, en el orden del esquema. */
   order?: number;
 }

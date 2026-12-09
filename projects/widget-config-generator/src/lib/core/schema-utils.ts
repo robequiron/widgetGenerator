@@ -1,7 +1,7 @@
 import { FieldControl, FieldDef } from '../models/field.model';
 import { JsonSchema, JsonSchemaType } from '../models/schema.model';
 import { JsonPath, NodeKind } from '../models/tree.model';
-import { pathToKey } from './json-path';
+import { getIn, pathToKey, setIn } from './json-path';
 
 function clone<T>(value: T): T {
   return value === undefined ? value : JSON.parse(JSON.stringify(value));
@@ -417,6 +417,107 @@ export function forbiddenKeys(root: JsonSchema, value: unknown): Set<string> {
   };
   visit(root, value, []);
   return out;
+}
+
+/**
+ * Recorre el valor junto a su esquema (objetos y elementos de arrays) y devuelve
+ * cada objeto encontrado: su esquema resuelto, su valor y su ruta.
+ */
+function collectObjectNodes(
+  root: JsonSchema,
+  value: unknown
+): { schema: JsonSchema; value: Record<string, unknown>; path: JsonPath }[] {
+  const found: { schema: JsonSchema; value: Record<string, unknown>; path: JsonPath }[] = [];
+  const visit = (schema: JsonSchema, val: unknown, path: JsonPath): void => {
+    const s = resolveSchema(root, schema);
+    if (kindOf(s) === 'object' && val && typeof val === 'object' && !Array.isArray(val)) {
+      const record = val as Record<string, unknown>;
+      found.push({ schema: s, value: record, path });
+      for (const [key, prop] of Object.entries(s.properties ?? {})) {
+        if ((prop as unknown) !== false) {
+          visit(prop, record[key], [...path, key]);
+        }
+      }
+    }
+    if (kindOf(s) === 'array' && Array.isArray(val)) {
+      const options = itemOptions(root, s);
+      val.forEach((item, i) => visit(matchOption(options, item), item, [...path, i]));
+    }
+  };
+  visit(root, value, []);
+  return found;
+}
+
+/** Nombres de las propiedades "solo de pantalla" (x-ui.virtual) de un objeto. */
+function virtualProps(root: JsonSchema, objectSchema: JsonSchema): [string, JsonSchema][] {
+  return Object.entries(objectSchema.properties ?? {})
+    .filter(([, prop]) => (prop as unknown) !== false)
+    .map(([key, prop]) => [key, resolveSchema(root, prop)] as [string, JsonSchema])
+    .filter(([, prop]) => !!prop['x-ui']?.virtual);
+}
+
+/** Claves ("#/...") de las propiedades x-ui.virtual con valor: se quitan del JSON de salida. */
+export function virtualKeys(root: JsonSchema, value: unknown): Set<string> {
+  const out = new Set<string>();
+  for (const node of collectObjectNodes(root, value)) {
+    for (const [key] of virtualProps(root, node.schema)) {
+      if (node.value[key] !== undefined) {
+        out.add(pathToKey([...node.path, key]));
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Rellena las propiedades x-ui.virtual vacías de un JSON que llega sin ellas (al abrirlo,
+ * al editarlo a mano, desde localStorage). Para cada una prueba sus valores (default
+ * primero, después el enum) y se queda con el que no oculta ningún campo que ya tenga
+ * valor. Si no hay datos que lo decidan, deja el default o la deja vacía.
+ */
+export function inferVirtuals(root: JsonSchema, value: unknown): unknown {
+  let out = value;
+  for (const node of collectObjectNodes(root, value)) {
+    for (const [key, prop] of virtualProps(root, node.schema)) {
+      if (node.value[key] !== undefined && node.value[key] !== null) {
+        continue;
+      }
+      const candidates = [
+        ...(prop.default !== undefined ? [prop.default] : []),
+        ...(prop.enum ?? []).filter(v => v !== prop.default)
+      ];
+      const prefix = pathToKey(node.path);
+      let best: { value: unknown; lost: number } | null = null;
+      for (const candidate of candidates) {
+        const trial = setIn(out, [...node.path, key], candidate);
+        // Campos con valor de este objeto que esa opción ocultaría
+        const lost = [...forbiddenKeys(root, trial)].filter(
+          k => k.startsWith(prefix + '/') && getIn(trial, keyPath(trial, k)) !== undefined
+        ).length;
+        if (!best || lost < best.lost) {
+          best = { value: candidate, lost };
+        }
+      }
+      const hasData = Object.keys(node.value).some(k => k !== key);
+      if (best && (best.lost === 0 || prop.default !== undefined) && (hasData || prop.default !== undefined)) {
+        out = setIn(out, [...node.path, key], best.value);
+      }
+    }
+  }
+  return out;
+}
+
+/** Ruta con índices numéricos de una clave "#/a/0/b" dentro de un valor. */
+function keyPath(value: unknown, key: string): JsonPath {
+  const segments = key.split('/').slice(1).map(s => s.replace(/~1/g, '/').replace(/~0/g, '~'));
+  const path: JsonPath = [];
+  let current: unknown = value;
+  for (const segment of segments) {
+    const step: string | number = Array.isArray(current) ? Number(segment) : segment;
+    path.push(step);
+    current = current && typeof current === 'object' ? (current as Record<string, unknown>)[step as string] : undefined;
+  }
+  return path;
 }
 
 export interface I18nLanguage {

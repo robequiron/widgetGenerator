@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { Subscription, debounceTime, filter, map } from 'rxjs';
 import { pathToKey, removeKeys, ROOT_KEY } from '../../core/json-path';
-import { conditionalRequiredKeys, createDefault, forbiddenKeys } from '../../core/schema-utils';
+import { conditionalRequiredKeys, createDefault, forbiddenKeys, virtualKeys } from '../../core/schema-utils';
 import { buildTree, indexTree, nearestNodeKey, nodeKeysForErrors } from '../../core/tree-builder';
 import { FhirPathEvaluateRequest, ValidationIssue } from '../../models/field.model';
 import { JsonSchema } from '../../models/schema.model';
@@ -292,9 +292,13 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
     }
   }
 
-  /** JSON de salida: el modelo sin las propiedades que prohíben las reglas if/then. */
+  /**
+   * JSON de salida: el modelo sin las propiedades que prohíben las reglas if/then
+   * ni las "solo de pantalla" (x-ui.virtual).
+   */
   private toOutput(config: unknown): unknown {
-    return removeKeys(config, forbiddenKeys(this.store.schema, config));
+    const visible = removeKeys(config, forbiddenKeys(this.store.schema, config));
+    return removeKeys(visible, virtualKeys(this.store.schema, visible));
   }
 
   private rebuild(config: unknown): void {
@@ -303,7 +307,9 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
     const hidden = forbiddenKeys(this.store.schema, config);
     this.store.hidden = hidden;
     this.store.requiredByRule = conditionalRequiredKeys(this.store.schema, config);
-    const output = removeKeys(config, hidden);
+    // Ajv valida con las propiedades virtuales: las reglas if/then pueden depender de ellas.
+    const validated = removeKeys(config, hidden);
+    const output = removeKeys(validated, virtualKeys(this.store.schema, validated));
 
     const tree = buildTree(this.store.schema, config, hidden, this.store.choices);
     const index = indexTree(tree);
@@ -313,7 +319,7 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
       this.firstBuild = false;
     }
 
-    this.issues = this.validation.validate(this.store.schema, output);
+    this.issues = this.validation.validate(this.store.schema, validated);
     this.errorPointers = new Set(this.issues.map(issue => ROOT_KEY + issue.instancePath));
     const errorKeys = nodeKeysForErrors(
       this.issues.map(issue => issue.instancePath),

@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { getIn, pruneEmpty, removeIn, setIn } from '../core/json-path';
-import { createDefault, orderBySchema } from '../core/schema-utils';
+import { createDefault, inferVirtuals, orderBySchema } from '../core/schema-utils';
 import { JsonSchema } from '../models/schema.model';
 import { JsonPath } from '../models/tree.model';
 
@@ -49,7 +49,9 @@ export class WidgetConfigStore {
 
   init(schema: JsonSchema, initial?: unknown): void {
     this.rootSchema = schema;
-    this.commit(initial === undefined ? createDefault(schema, schema) : structuredClone(initial));
+    const config = initial === undefined ? createDefault(schema, schema) : structuredClone(initial);
+    // Las propiedades "solo de pantalla" (x-ui.virtual) no vienen en el JSON: se deducen.
+    this.commit(inferVirtuals(schema, config));
   }
 
   get<T = unknown>(path: JsonPath): T | undefined {
