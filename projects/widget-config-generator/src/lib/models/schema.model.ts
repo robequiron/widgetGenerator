@@ -9,6 +9,11 @@ export interface XUi {
   label?: string;
   /** Clase de icono de PrimeIcons, p. ej. "pi pi-table". */
   icon?: string;
+  /**
+   * Texto del aviso de una propiedad obsoleta ("deprecated": true): se muestra al pasar
+   * el ratón por el icono "!" junto a su título. Ej.: "Usa elementsPerPageSearch".
+   */
+  tooltip?: string;
   /** Texto del botón "+" de un array. */
   addLabel?: string;
   /** Propiedad (o propiedades) del elemento cuyo valor se usa como etiqueta en el árbol. */

@@ -2,7 +2,15 @@
   <header class="wg-editor__header">
     <i class="wg-editor__icon" [ngClass]="node.icon ?? 'pi pi-circle'"></i>
     <div class="wg-editor__titles">
-      <h2>{{ node.label }}</h2>
+      <h2>
+        {{ node.label }}
+        <i
+          *ngIf="deprecation(node) as warning"
+          class="pi pi-exclamation-circle wg-deprecated"
+          [pTooltip]="warning"
+          tooltipPosition="bottom"
+          [attr.aria-label]="'Obsoleta: ' + warning"></i>
+      </h2>
       <code class="wg-editor__path">{{ node.key }}</code>
     </div>
   </header>
@@ -194,6 +202,12 @@
     <div class="wg-field" *ngIf="!isHidden(f)">
       <label [for]="fieldId(f)">
         {{ f.label }}<span *ngIf="isRequired(f)" class="wg-req" title="Obligatorio">*</span>
+        <i
+          *ngIf="f.deprecated"
+          class="pi pi-exclamation-circle wg-deprecated"
+          [pTooltip]="f.deprecated"
+          tooltipPosition="top"
+          [attr.aria-label]="'Obsoleta: ' + f.deprecated"></i>
         <!-- Nombre real de la propiedad en el JSON (no en un valor suelto de un array) -->
         <span *ngIf="kind === 'object' && f.label !== f.key" class="wg-field__key">({{ f.key }})</span>
       </label>
@@ -239,6 +253,11 @@
               <button type="button" class="wg-child" (click)="selectChild.emit(child)">
                 <i [ngClass]="child.icon ?? 'pi pi-circle'"></i>
                 <span>{{ child.label }}</span>
+                <i
+                  *ngIf="deprecation(child) as warning"
+                  class="pi pi-exclamation-circle wg-deprecated"
+                  [pTooltip]="warning"
+                  tooltipPosition="left"></i>
                 <i class="pi pi-angle-right"></i>
               </button>
             </li>
@@ -278,6 +297,11 @@
         <button type="button" class="wg-child" (click)="selectChild.emit(child)">
           <i [ngClass]="child.icon ?? 'pi pi-circle'"></i>
           <span>{{ child.label }}</span>
+          <i
+            *ngIf="deprecation(child) as warning"
+            class="pi pi-exclamation-circle wg-deprecated"
+            [pTooltip]="warning"
+            tooltipPosition="left"></i>
           <i class="pi pi-angle-right"></i>
         </button>
       </li>

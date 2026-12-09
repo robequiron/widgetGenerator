@@ -6,6 +6,7 @@ import {
   addButtonLabel,
   childProperties,
   createDefault,
+  deprecationOf,
   fieldDefFor,
   fieldDefs,
   I18nLanguage,
@@ -105,6 +106,11 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
+  }
+
+  /** Aviso si el nodo (o un hijo) es una propiedad obsoleta. */
+  deprecation(node: ConfigTreeNode): string | null {
+    return deprecationOf(node.data.schema);
   }
 
   get description(): string | undefined {

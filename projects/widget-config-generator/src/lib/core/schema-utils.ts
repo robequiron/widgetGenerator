@@ -81,6 +81,17 @@ export function kindOf(schema: JsonSchema): NodeKind {
   return 'primitive';
 }
 
+/**
+ * Aviso de una propiedad obsoleta ("deprecated": true): el texto de x-ui.tooltip,
+ * o uno genérico. null si no está marcada como obsoleta.
+ */
+export function deprecationOf(schema: JsonSchema | undefined): string | null {
+  if (!schema?.deprecated) {
+    return null;
+  }
+  return schema['x-ui']?.tooltip ?? 'Propiedad obsoleta: evita usarla en configuraciones nuevas.';
+}
+
 export function labelOf(schema: JsonSchema, fallback: string): string {
   return schema['x-ui']?.label ?? schema.title ?? fallback;
 }
@@ -213,6 +224,7 @@ export function fieldDefFor(key: string, schema: JsonSchema, required: boolean):
     description: schema.description,
     placeholder: ui.placeholder,
     group: ui.group,
+    deprecated: deprecationOf(schema) ?? undefined,
     control,
     options: schema.enum?.map(value => ({ value, label: ui.enumLabels?.[String(value)] ?? String(value) })),
     required,

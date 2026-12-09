@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, Output, ViewChild } from '@angular/core';
 import { MenuItem } from 'primeng/api';
 import { Menu } from 'primeng/menu';
-import { addButtonLabel } from '../../core/schema-utils';
+import { addButtonLabel, deprecationOf } from '../../core/schema-utils';
 import { AddRequest, ConfigTreeNode } from '../../models/tree.model';
 import { WidgetConfigStore } from '../../services/widget-config.store';
 
@@ -51,6 +51,11 @@ export class ConfigTreeComponent {
   onRemoveClick(event: Event, node: ConfigTreeNode): void {
     event.stopPropagation();
     this.remove.emit(node);
+  }
+
+  /** Aviso si el nodo es una propiedad obsoleta ("deprecated": true). */
+  deprecation(node: ConfigTreeNode): string | null {
+    return deprecationOf(node.data.schema);
   }
 
   addTooltip(node: ConfigTreeNode): string {

@@ -43,6 +43,8 @@ export interface FieldDef {
   schema: JsonSchema;
   /** Sección del formulario (x-ui.group), si la tiene. */
   group?: string;
+  /** Si es obsoleta ("deprecated": true): el texto del aviso (x-ui.tooltip). */
+  deprecated?: string;
   /** Solo en control 'choice': las opciones del oneOf/anyOf. */
   choices?: FieldChoice[];
 }

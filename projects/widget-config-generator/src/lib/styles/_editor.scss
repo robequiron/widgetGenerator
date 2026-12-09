@@ -570,3 +570,19 @@
     border-radius: $radius;
   }
 }
+
+// Propiedad obsoleta ("deprecated": true): icono "!" junto al título, con el aviso
+// de x-ui.tooltip. Color configurable con --wg-deprecated-color.
+.wg-deprecated {
+  margin-left: 0.3rem;
+  color: var(--wg-deprecated-color, var(--orange-500, #f97316));
+  font-size: 0.9em;
+  vertical-align: middle;
+  cursor: help;
+}
+
+.wg-node .wg-deprecated,
+.wg-child .wg-deprecated {
+  flex-shrink: 0;
+  margin-left: 0;
+}

@@ -12,6 +12,11 @@
   <ng-template let-node pTemplate="default">
     <div class="wg-node">
       <span class="wg-node__label" [title]="node.label">{{ node.label }}</span>
+      <i
+        *ngIf="deprecation(node) as warning"
+        class="pi pi-exclamation-circle wg-deprecated"
+        [pTooltip]="warning"
+        tooltipPosition="right"></i>
       <span class="wg-node__actions">
         <button
           *ngIf="node.data.kind === 'array'"
