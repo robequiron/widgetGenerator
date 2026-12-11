@@ -1,3 +1,5 @@
+import { JV_TEXTS_ES, JvTexts, jvFormat } from './json-viewer.i18n';
+
 /**
  * Utilidades del visor JSON: funciones puras (no dependen de Angular ni del
  * componente) que convierten un valor JSON en el árbol de bloques que pinta
@@ -109,7 +111,18 @@ export function buildNode(
  * un mensaje de una sola línea con la línea y la columna del error cuando
  * el navegador las da. Ej.: "JSON no válido (línea 4, columna 7): Unexpected token }"
  */
-export function jsonSyntaxError(text: string): string | null {
+export function jsonSyntaxError(text: string, t: JvTexts = JV_TEXTS_ES): string | null {
+  return jsonSyntaxIssue(text, t)?.message ?? null;
+}
+
+/** Error de un texto JSON: el mensaje ya traducido y la línea (si se conoce). */
+export interface JvTextError {
+  message: string;
+  line: number | null;
+}
+
+/** Como jsonSyntaxError, pero devuelve también la línea del error. */
+export function jsonSyntaxIssue(text: string, t: JvTexts = JV_TEXTS_ES): JvTextError | null {
   try {
     JSON.parse(text);
     return null;
@@ -118,20 +131,25 @@ export function jsonSyntaxError(text: string): string | null {
     // Los navegadores dan la ubicación de dos formas: "(line 2 column 10)" o "at position 11"
     const lineCol = /line (\d+) column (\d+)/.exec(raw);
     const position = /position (\d+)/.exec(raw);
-    let where = '';
+    let line: number | null = null;
+    let column: number | null = null;
     if (lineCol) {
-      where = ` (línea ${lineCol[1]}, columna ${lineCol[2]})`;
+      line = Number(lineCol[1]);
+      column = Number(lineCol[2]);
     } else if (position) {
       const before = text.slice(0, Number(position[1]));
-      where = ` (línea ${before.split('\n').length}, columna ${before.length - before.lastIndexOf('\n')})`;
+      line = before.split('\n').length;
+      column = before.length - before.lastIndexOf('\n');
     }
+    const where = line !== null && column !== null ? jvFormat(t.location, { line, column }) : '';
     // Mensaje limpio: sin la ubicación repetida y en una sola línea
     const message = raw
       .replace(/\s*in JSON at position \d+.*$/s, '')
       .replace(/\s*\(line \d+ column \d+\)/, '')
       .replace(/\s+/g, ' ')
       .trim();
-    return `JSON no válido${where}: ${message.length > 80 ? message.slice(0, 77) + '…' : message}`;
+    const detail = message.length > 80 ? message.slice(0, 77) + '…' : message;
+    return { message: jvFormat(t.invalidJson, { location: where, detail }).replace(/\s+:/, ':'), line };
   }
 }
 
@@ -212,12 +230,23 @@ export function findDuplicateKeys(text: string): DuplicateKey[] {
 }
 
 /** Mensaje para las claves repetidas, o null si no hay ninguna. */
-export function duplicateKeysError(text: string): string | null {
+export function duplicateKeysError(text: string, t: JvTexts = JV_TEXTS_ES): string | null {
+  return duplicateKeysIssue(text, t)?.message ?? null;
+}
+
+/** Como duplicateKeysError, pero devuelve también la línea de la primera clave repetida. */
+export function duplicateKeysIssue(text: string, t: JvTexts = JV_TEXTS_ES): JvTextError | null {
   const duplicates = findDuplicateKeys(text);
-  //Si no hay línea duplicada retornamos null null;
+  // Sin claves repetidas no hay error
   if (!duplicates.length) return null;
   const [first] = duplicates;
-  const where = first.path ? ` en ${first.path}` : '';
-  const more = duplicates.length > 1 ? ` (y ${duplicates.length - 1} más)` : '';
-  return `Clave repetida «${first.key}»${where} (línea ${first.line}, columna ${first.column})${more}`;
+  return {
+    message: jvFormat(t.duplicateKey, {
+      key: first.key,
+      path: first.path ? jvFormat(t.inPath, { path: first.path }) : '',
+      location: jvFormat(t.location, { line: first.line, column: first.column }),
+      more: duplicates.length > 1 ? jvFormat(t.andMore, { count: duplicates.length - 1 }) : ''
+    }),
+    line: first.line
+  };
 }

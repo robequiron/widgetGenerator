@@ -1,0 +1,15 @@
+{
+  "empty": "Sin datos.",
+  "selectKey": "Seleccionar",
+  "items": { "one": "1 elemento", "other": "{count} elementos" },
+  "properties": { "one": "1 propiedad", "other": "{count} propiedades" },
+  "apply": "Aplicar",
+  "cancel": "Cancelar",
+  "valid": "JSON válido",
+  "shortcuts": "Ctrl/⌘ + Enter aplica · Esc cancela",
+  "location": "(línea {line}, columna {column})",
+  "invalidJson": "JSON no válido {location}: {detail}",
+  "duplicateKey": "Clave repetida «{key}»{path} {location}{more}",
+  "inPath": " en {path}",
+  "andMore": " (y {count} más)"
+}

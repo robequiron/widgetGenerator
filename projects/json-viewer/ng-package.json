@@ -3,5 +3,12 @@
   "dest": "../../dist/json-viewer",
   "lib": {
     "entryFile": "src/public-api.ts"
-  }
+  },
+  "assets": [
+    {
+      "input": "src/lib/i18n",
+      "glob": "*.json",
+      "output": "i18n"
+    }
+  ]
 }

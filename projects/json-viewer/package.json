@@ -1,7 +1,8 @@
 {
-  "name": "json-viewer",
+  "name": "@robequiron/json-viewer",
   "version": "1.0.0",
-  "description": "Visor de JSON de solo lectura para Angular 15: plegado por bloques, resaltado de sintaxis, selección y marcas de error. Sin dependencias.",
+  "description": "Visor de JSON para Angular 15: plegado por bloques, resaltado de sintaxis, números de línea, selección, marcas de error, edición y traducciones. Sin dependencias.",
+  "license": "MIT",
   "peerDependencies": {
     "@angular/common": "^15.2.0",
     "@angular/core": "^15.2.0"
@@ -9,5 +10,8 @@
   "dependencies": {
     "tslib": "^2.3.0"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
 }

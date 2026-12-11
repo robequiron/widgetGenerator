@@ -1,0 +1,214 @@
+# @robequiron/json-viewer
+
+Visor de JSON para Angular 15, sin dependencias: plegado por bloques, resaltado de
+sintaxis, números de línea, selección de claves, marcas de error y modo edición
+opcional con detección de errores de sintaxis y de claves repetidas. Textos en
+español e inglés, y traducible a cualquier idioma con un fichero JSON.
+
+## Instalación
+
+```bash
+npm install @robequiron/json-viewer
+```
+
+```ts
+import { JsonViewerModule } from '@robequiron/json-viewer';
+
+@NgModule({
+  imports: [JsonViewerModule]
+})
+export class AppModule {}
+```
+
+## Uso
+
+```html
+<jv-json-viewer [value]="config"></jv-json-viewer>
+```
+
+Con selección, errores y edición:
+
+```html
+<jv-json-viewer
+  #viewer
+  [value]="config"
+  [selectedKey]="'#/config/columns/0'"
+  [errorPointers]="errores"
+  [editable]="true"
+  (keySelect)="seleccionar($event)"
+  (valueEdit)="config = $event"></jv-json-viewer>
+
+<button (click)="viewer.edit()">Editar</button>
+<button (click)="viewer.expandAll()">Expandir todo</button>
+<button (click)="viewer.collapseAll()">Contraer todo</button>
+```
+
+Las claves usan el formato JSON Pointer con `#` delante: `#` es la raíz y
+`#/config/columns/0` el primer elemento de `columns`.
+
+### Inputs
+
+| Input | Tipo | Por defecto | Qué hace |
+| --- | --- | --- | --- |
+| `value` | `unknown` | — | JSON que se muestra |
+| `selectedKey` | `string \| null` | `null` | Bloque resaltado; se despliega su camino y se desplaza hasta él |
+| `errorPointers` | `Set<string>` | vacío | Claves marcadas con error |
+| `defaultDepth` | `number` | `2` | Niveles desplegados al empezar (0 = solo la raíz) |
+| `showLineNumbers` | `boolean` | `true` | Números de línea, en lectura y en edición |
+| `editable` | `boolean` | `false` | Permite pasar a modo edición con `edit()` |
+| `lang` | `string` | — | Idioma de los textos incluidos: `es` o `en` |
+| `texts` | `Partial<JvTexts>` | — | Traducciones propias, completas o solo algunos textos |
+| `emptyText`, `keyTitle`, `applyText`, `cancelText` | `string` | del idioma | Cambian un texto concreto |
+
+### Outputs
+
+| Output | Valor | Cuándo |
+| --- | --- | --- |
+| `keySelect` | `string` | Al pulsar una clave: su puntero (`#/config/columns`) |
+| `valueEdit` | `unknown` | Al aplicar un JSON editado y válido |
+| `editingChange` | `boolean` | Al entrar (`true`) o salir (`false`) del modo edición |
+
+### Métodos
+
+`edit()`, `cancelEdit()`, `applyEdit()`, `expandAll()`, `collapseAll()`.
+
+En modo edición: **Ctrl/⌘ + Enter** aplica, **Esc** cancela y **Tab** inserta dos espacios.
+No se puede aplicar un JSON con errores de sintaxis ni con claves repetidas; la línea
+del error se marca en rojo.
+
+## Traducciones
+
+Los textos están en ficheros JSON, uno por idioma, en `i18n/` dentro del paquete
+(`node_modules/@robequiron/json-viewer/i18n/es.json` y `en.json`).
+
+```json
+{
+  "empty": "Sin datos.",
+  "selectKey": "Seleccionar",
+  "items": { "one": "1 elemento", "other": "{count} elementos" },
+  "properties": { "one": "1 propiedad", "other": "{count} propiedades" },
+  "apply": "Aplicar",
+  "cancel": "Cancelar",
+  "valid": "JSON válido",
+  "shortcuts": "Ctrl/⌘ + Enter aplica · Esc cancela",
+  "location": "(línea {line}, columna {column})",
+  "invalidJson": "JSON no válido {location}: {detail}",
+  "duplicateKey": "Clave repetida «{key}»{path} {location}{more}",
+  "inPath": " en {path}",
+  "andMore": " (y {count} más)"
+}
+```
+
+- Los datos van en huecos entre llaves: `{count}`, `{line}`, `{column}`, `{key}`,
+  `{path}`, `{more}`, `{location}`, `{detail}`. Se traducen los textos, nunca las
+  claves ni los huecos.
+- `items` y `properties` llevan singular (`one`) y plural (`other`).
+- `{detail}` es el mensaje técnico del navegador y sale en su idioma.
+
+### Elegir un idioma incluido
+
+```html
+<jv-json-viewer [value]="config" lang="en"></jv-json-viewer>
+```
+
+### Añadir un idioma (ejemplo: francés)
+
+1. Copia `es.json` en tu aplicación como `assets/i18n/fr.json` y traduce los valores:
+
+```json
+{
+  "empty": "Aucune donnée.",
+  "selectKey": "Sélectionner",
+  "items": { "one": "1 élément", "other": "{count} éléments" },
+  "properties": { "one": "1 propriété", "other": "{count} propriétés" },
+  "apply": "Appliquer",
+  "cancel": "Annuler",
+  "valid": "JSON valide",
+  "shortcuts": "Ctrl/⌘ + Entrée applique · Échap annule",
+  "location": "(ligne {line}, colonne {column})",
+  "invalidJson": "JSON non valide {location} : {detail}",
+  "duplicateKey": "Clé dupliquée « {key} »{path} {location}{more}",
+  "inPath": " dans {path}",
+  "andMore": " (et {count} de plus)"
+}
+```
+
+2. Pásalo a todos los visores de la aplicación con el token `JV_TEXTS`
+   (requiere `"resolveJsonModule": true` en el `tsconfig.json`):
+
+```ts
+import { JV_TEXTS } from '@robequiron/json-viewer';
+import frTexts from '../assets/i18n/fr.json';
+
+@NgModule({
+  providers: [{ provide: JV_TEXTS, useValue: frTexts }]
+})
+export class AppModule {}
+```
+
+   O solo a un visor, con el input `texts`:
+
+```ts
+frTexts = frTexts;
+```
+
+```html
+<jv-json-viewer [value]="config" [texts]="frTexts"></jv-json-viewer>
+```
+
+   También se puede cargar en tiempo de ejecución, sin importar el fichero:
+
+```ts
+this.http.get<JvTexts>('assets/i18n/fr.json').subscribe(texts => (this.frTexts = texts));
+```
+
+### Cambiar solo algunos textos
+
+```html
+<jv-json-viewer [texts]="{ apply: 'Guardar', empty: 'Nada que mostrar.' }"></jv-json-viewer>
+```
+
+Prioridad: `applyText`/`cancelText`/`emptyText`/`keyTitle` → `texts` → `lang` →
+token `JV_TEXTS` → español.
+
+### Utilidades exportadas
+
+| Export | Qué es |
+| --- | --- |
+| `JvTexts`, `JvPlural` | Tipos de un fichero de traducción |
+| `JV_TEXTS` | Token con los textos por defecto de la aplicación |
+| `JV_TEXTS_ES`, `JV_TEXTS_EN`, `JV_I18N` | Textos incluidos |
+| `jvFormat(texto, datos)` | Rellena los huecos: `jvFormat('{count} elementos', { count: 3 })` |
+| `jvPlural(plural, n)` | Elige singular o plural |
+
+## Estilos
+
+Los colores y la fuente se cambian con variables CSS. Por defecto usan las del tema de
+PrimeNG si existen (`--primary-color`, `--surface-border`…).
+
+| Variable | Para |
+| --- | --- |
+| `--jv-font-family` | Fuente monoespaciada |
+| `--jv-color-key`, `--jv-color-string`, `--jv-color-number`, `--jv-color-boolean` | Resaltado de sintaxis |
+| `--jv-color-muted` | Números de línea, resúmenes, puntuación |
+| `--jv-color-primary` | Selección y foco |
+| `--jv-color-selected`, `--jv-color-hover` | Fondo del bloque seleccionado y al pasar el ratón |
+| `--jv-color-error` | Errores |
+| `--jv-color-border`, `--jv-color-badge`, `--jv-color-gutter` | Bordes, resúmenes plegados, fondo |
+
+```css
+jv-json-viewer {
+  --jv-color-key: #9333ea;
+  --jv-font-family: 'JetBrains Mono', monospace;
+}
+```
+
+## Compilar
+
+```bash
+npm run build:json-viewer   # → dist/json-viewer (incluye i18n/*.json)
+```
+
+## Licencia
+
+MIT © robequiron

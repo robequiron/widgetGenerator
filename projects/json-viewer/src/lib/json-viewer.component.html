@@ -1,25 +1,30 @@
 <!-- Modo edición: el JSON como texto -->
 <div class="jv-edit" *ngIf="editing; else viewTpl">
-  <textarea
-    class="jv-edit__area"
-    [class.jv-edit__area--error]="draftError"
-    [value]="draft"
-    [rows]="draftRows"
-    spellcheck="false"
-    autocomplete="off"
-    (input)="onDraftInput($any($event.target).value)"
-    (keydown)="onDraftKeydown($event)"></textarea>
+  <div class="jv-edit__editor" [class.jv-edit__editor--error]="draftError">
+    <!-- Números de línea del texto (mismo tamaño de letra y alto de línea que el textarea) -->
+    <div class="jv-edit__ln" *ngIf="showLineNumbers" aria-hidden="true">
+      <span *ngFor="let n of draftLineNumbers" [class.jv-edit__ln--error]="n === draftErrorLine">{{ n }}</span>
+    </div>
+    <textarea
+      class="jv-edit__area"
+      [value]="draft"
+      [rows]="draftRows"
+      spellcheck="false"
+      autocomplete="off"
+      (input)="onDraftInput($any($event.target).value)"
+      (keydown)="onDraftKeydown($event)"></textarea>
+  </div>
   <div class="jv-edit__bar">
     <span class="jv-edit__status" [class.jv-edit__status--error]="draftError">
-      {{ draftError ?? 'JSON válido' }}
+      {{ draftError ?? t.valid }}
     </span>
-    <span class="jv-edit__hint">Ctrl/⌘ + Enter aplica · Esc cancela</span>
-    <button type="button" class="jv-edit__btn" (click)="cancelEdit()">{{ cancelText }}</button>
+    <span class="jv-edit__hint">{{ t.shortcuts }}</span>
+    <button type="button" class="jv-edit__btn" (click)="cancelEdit()">{{ cancelText ?? t.cancel }}</button>
     <button
       type="button"
       class="jv-edit__btn jv-edit__btn--primary"
       [disabled]="!!draftError"
-      (click)="applyEdit()">{{ applyText }}</button>
+      (click)="applyEdit()">{{ applyText ?? t.apply }}</button>
   </div>
 </div>
 
@@ -31,7 +36,7 @@
 </ng-template>
 
 <ng-template #emptyTpl>
-  <p class="jv__empty">{{ emptyText }}</p>
+  <p class="jv__empty">{{ emptyText ?? t.empty }}</p>
 </ng-template>
 
 <ng-template #nodeTpl let-node>
@@ -56,7 +61,7 @@
 
       <span *ngIf="node.index !== null" class="jv__index">{{ node.index }}</span>
       <ng-container *ngIf="node.name !== null">
-        <span class="jv__key" [title]="keyTitle" (click)="keySelect.emit(node.pointer)">"{{ node.name }}"</span><span class="jv__punct">: </span>
+        <span class="jv__key" [title]="keyTitle ?? t.selectKey" (click)="keySelect.emit(node.pointer)">"{{ node.name }}"</span><span class="jv__punct">: </span>
       </ng-container>
 
       <ng-container [ngSwitch]="node.kind">

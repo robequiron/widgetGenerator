@@ -182,13 +182,57 @@
   gap: 0.5rem;
   padding: 0 0.5rem 0.5rem;
 
-  &__area {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 0.5rem 0.75rem;
+  // Marco del editor: números de línea + textarea, con un único borde
+  &__editor {
+    display: flex;
+    align-items: stretch;
     border: 1px solid var(--jv-border);
     border-radius: 6px;
     background: var(--jv-gutter-bg);
+    overflow: hidden;
+
+    &:focus-within {
+      border-color: var(--jv-primary);
+    }
+
+    &--error,
+    &--error:focus-within {
+      border-color: var(--jv-error);
+    }
+  }
+
+  // Números de línea: mismas medidas de texto que el textarea para que cuadren
+  &__ln {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    min-width: 2.25rem;
+    padding: 0.5rem 0.6rem 0.5rem 0.25rem;
+    border-right: 1px solid var(--jv-border);
+    color: var(--jv-muted);
+    opacity: 0.75;
+    font-family: var(--jv-font);
+    font-size: 0.8rem;
+    line-height: 1.55;
+    text-align: right;
+    user-select: none;
+
+    &--error {
+      color: var(--jv-error);
+      font-weight: 700;
+      opacity: 1;
+    }
+  }
+
+  &__area {
+    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     color: inherit;
     font-family: var(--jv-font);
     font-size: 0.8rem;
@@ -197,15 +241,6 @@
     white-space: pre;
     resize: vertical;
     outline: none;
-
-    &:focus {
-      border-color: var(--jv-primary);
-    }
-
-    &--error,
-    &--error:focus {
-      border-color: var(--jv-error);
-    }
   }
 
   // Barra fija abajo mientras se desplaza el texto. "bottom: 0" la deja encima del

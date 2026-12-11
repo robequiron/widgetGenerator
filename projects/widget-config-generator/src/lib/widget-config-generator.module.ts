@@ -11,7 +11,7 @@ import { MenuModule } from 'primeng/menu';
 import { SplitterModule } from 'primeng/splitter';
 import { TooltipModule } from 'primeng/tooltip';
 import { TreeModule } from 'primeng/tree';
-import { JsonViewerModule } from 'json-viewer';
+import { JsonViewerModule } from '@robequiron/json-viewer';
 import { ConfigTreeComponent } from './components/config-tree/config-tree.component';
 import { KeyValueEditorComponent } from './components/key-value-editor/key-value-editor.component';
 import { NodeEditorComponent } from './components/node-editor/node-editor.component';

@@ -3,17 +3,20 @@ import {
   Component,
   ElementRef,
   EventEmitter,
+  Inject,
   Input,
   OnChanges,
   Output,
   SimpleChanges,
 } from "@angular/core";
+import { JV_I18N, JV_TEXTS, JvTexts, jvPlural } from "./json-viewer.i18n";
 import {
   buildNode,
-  duplicateKeysError,
+  duplicateKeysIssue,
   JV_ROOT_KEY,
   JvNode,
-  jsonSyntaxError,
+  JvTextError,
+  jsonSyntaxIssue,
 } from "./json-viewer.utils";
 
 
@@ -32,15 +35,30 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   @Input() defaultDepth = 2;
   /** Muestra los números de línea a la izquierda. */
   @Input() showLineNumbers = true;
-  /** Texto cuando no hay datos. */
-  @Input() emptyText = "Sin datos.";
-  /** Texto de ayuda al pasar el ratón por una clave. */
-  @Input() keyTitle = "Seleccionar";
+  /**
+   * Idioma de los textos: "es" (por defecto) o "en". Sin él se usan los del token
+   * JV_TEXTS, que la aplicación puede cambiar para todos los visores.
+   */
+  @Input() lang?: string;
+  /**
+   * Traducciones propias: un objeto con la forma de i18n/es.json (completo, p. ej. un
+   * ru.json cargado por la aplicación) o solo algunos textos: [texts]="{ apply: 'Guardar' }".
+   */
+  @Input() texts?: Partial<JvTexts>;
+  /** Texto cuando no hay datos (por defecto, el del idioma). */
+  @Input() emptyText?: string;
+  /** Texto de ayuda al pasar el ratón por una clave (por defecto, el del idioma). */
+  @Input() keyTitle?: string;
   // ---- Edición (opcional) ----
   /** Permite pasar a modo edición (por defecto el visor es de solo lectura). */
   @Input() editable = false;
-  @Input() applyText = "Aplicar";
-  @Input() cancelText = "Cancelar";
+  /** Texto del botón Aplicar (por defecto, el del idioma). */
+  @Input() applyText?: string;
+  /** Texto del botón Cancelar (por defecto, el del idioma). */
+  @Input() cancelText?: string;
+
+  /** Textos en uso: los del idioma, con los cambios de [texts] encima. */
+  t: JvTexts;
 
   /** JSON editado y válido, al pulsar Aplicar. Quien lo use decide qué hacer con él. */
   @Output() readonly valueEdit = new EventEmitter<unknown>();
@@ -54,14 +72,30 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   /** Texto que se está editando. */
   draft = "";
   /** Error del texto (sintaxis o clave repetida), o null si es válido. */
-  draftError: string | null = null;
+  private draftIssue: JvTextError | null = null;
   root: JvNode | null = null;
   private readonly overrides = new Map<string, boolean>();
   private scrollPending = false;
 
-  constructor(private readonly host: ElementRef<HTMLElement>) {}
+  constructor(
+    private readonly host: ElementRef<HTMLElement>,
+    @Inject(JV_TEXTS) private readonly defaultTexts: JvTexts,
+  ) {
+    this.t = defaultTexts;
+  }
+
+  /** Mensaje del error del texto en edición, o null si es válido. */
+  get draftError(): string | null {
+    return this.draftIssue?.message ?? null;
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes["lang"] || changes["texts"]) {
+      const base = (this.lang && JV_I18N[this.lang]) || this.defaultTexts;
+      this.t = { ...base, ...(this.texts ?? {}) };
+      // El error que se está mostrando, en el idioma nuevo
+      if (this.editing) this.draftIssue = this.checkDraft(this.draft);
+    }
     if (changes["value"]) {
       this.root = null;
       if (this.value !== undefined) {
@@ -91,20 +125,20 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   edit(): void {
     if (!this.editable || this.editing) return;
     this.draft = JSON.stringify(this.value ?? null, null, 2);
-    this.draftError = null;
+    this.draftIssue = null;
     this.setEditing(true);
   }
 
   /** Sale del modo edición sin aplicar los cambios. */
   cancelEdit(): void {
-    this.draftError = null;
+    this.draftIssue = null;
     this.setEditing(false);
   }
 
   /** Emite el JSON editado si es válido y vuelve al modo lectura. Devuelve si se aplicó. */
   applyEdit(): boolean {
-    this.draftError = this.checkDraft(this.draft);
-    if (this.draftError) return false;
+    this.draftIssue = this.checkDraft(this.draft);
+    if (this.draftIssue) return false;
     this.valueEdit.emit(JSON.parse(this.draft));
     this.setEditing(false);
     return true;
@@ -112,7 +146,7 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
 
   onDraftInput(text: string): void {
     this.draft = text;
-    this.draftError = this.checkDraft(text);
+    this.draftIssue = this.checkDraft(text);
   }
 
   /** Atajos: Cmd/Ctrl + Enter aplica, Esc cancela y Tab inserta 2 espacios. */
@@ -133,6 +167,21 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   }
 
   /** Filas del área de texto: tantas como líneas tenga el JSON (mínimo 10). */
+  /** 1, 2, 3… una por cada línea del texto en edición. */
+  get draftLineNumbers(): number[] {
+    const count = this.draft.split('\n').length;
+    if (this.lineNumbersCache.length !== count) {
+      this.lineNumbersCache = Array.from({ length: count }, (_, i) => i + 1);
+    }
+    return this.lineNumbersCache;
+  }
+  private lineNumbersCache: number[] = [];
+
+  /** Línea del error (sintaxis o clave repetida), para marcarla en rojo. */
+  get draftErrorLine(): number | null {
+    return this.draftIssue?.line ?? null;
+  }
+
   get draftRows(): number {
     return Math.max(10, this.draft.split("\n").length + 1);
   }
@@ -172,10 +221,9 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   }
 
   summary(node: JvNode): string {
-    if (node.kind === "array") {
-      return node.count === 1 ? "1 elemento" : `${node.count} elementos`;
-    }
-    return node.count === 1 ? "1 propiedad" : `${node.count} propiedades`;
+    return node.kind === "array"
+      ? jvPlural(this.t.items, node.count)
+      : jvPlural(this.t.properties, node.count);
   }
 
   trackNode(_: number, node: JvNode): string {
@@ -216,7 +264,7 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   }
 
   /** Primero la sintaxis; si es JSON válido, que no tenga claves repetidas. */
-  private checkDraft(text: string): string | null {
-    return jsonSyntaxError(text) ?? duplicateKeysError(text);
+  private checkDraft(text: string): JvTextError | null {
+    return jsonSyntaxIssue(text, this.t) ?? duplicateKeysIssue(text, this.t);
   }
 }

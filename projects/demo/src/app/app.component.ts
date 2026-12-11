@@ -5,7 +5,7 @@ import {
   JsonSchema,
   SchemaLoaderService,
   ValidationIssue
-} from 'widget-config-generator';
+} from '@robequiron/widget-config-generator';
 
 /**
  * El esquema se lee en tiempo de ejecución desde assets/schemas/: widget.schema.json

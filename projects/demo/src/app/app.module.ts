@@ -3,8 +3,8 @@ import { NgModule } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { DialogModule } from 'primeng/dialog';
-import { FHIRPATH_ENGINE, FhirPathEvaluatorModule } from 'fhirpath-evaluator';
-import { WidgetConfigGeneratorModule } from 'widget-config-generator';
+import { FHIRPATH_ENGINE, FhirPathEvaluatorModule } from '@robequiron/fhirpath-evaluator';
+import { WidgetConfigGeneratorModule } from '@robequiron/widget-config-generator';
 import { AppComponent } from './app.component';
 import { FhirpathJsEngine } from './fhirpath/fhirpath-js.engine';
 

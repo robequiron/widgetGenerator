@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import * as fhirpathModule from 'fhirpath';
 import * as r4Module from 'fhirpath/fhir-context/r4';
-import { FhirPathEngine } from 'fhirpath-evaluator';
+import { FhirPathEngine } from '@robequiron/fhirpath-evaluator';
 
 /** API de fhirpath.js que se usa aquí. */
 interface FhirpathJs {
