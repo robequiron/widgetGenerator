@@ -38,6 +38,19 @@ export interface JvTexts {
   inPath: string;
   /** Se pone en {more} de duplicateKey: " (y {count} más)". */
   andMore: string;
+  // ---- Buscador ----
+  /** Texto gris del buscador. */
+  search: string;
+  /** Posición en los resultados: "{current} de {count}". */
+  matchCount: string;
+  noMatches: string;
+  previous: string;
+  next: string;
+  // ---- Copiar ----
+  copyValue: string;
+  copyPath: string;
+  /** Aviso breve tras copiar. */
+  copied: string;
 }
 
 export const JV_TEXTS_ES: JvTexts = es;

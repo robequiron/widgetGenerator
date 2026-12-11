@@ -18,6 +18,8 @@
   --jv-number: var(--jv-color-number, var(--blue-600, #2563eb));
   --jv-boolean: var(--jv-color-boolean, var(--orange-600, #ea580c));
   --jv-gutter-bg: var(--jv-color-gutter, var(--surface-card, #fff));
+  --jv-match: var(--jv-color-match, rgba(250, 204, 21, 0.45));
+  --jv-match-current: var(--jv-color-match-current, #f59e0b);
 }
 
 @mixin reset-button {
@@ -36,9 +38,9 @@
   white-space: nowrap;
   min-width: max-content;
 
+  // Bloque seleccionado: solo el fondo (sin barra a la izquierda)
   &__block--selected {
     background: var(--jv-selected);
-    box-shadow: inset 3px 0 0 var(--jv-primary);
   }
 
   &__line {
@@ -54,6 +56,69 @@
       text-decoration: underline wavy var(--jv-error);
       text-underline-offset: 3px;
     }
+
+    // Línea del resultado actual de la búsqueda
+    &--current {
+      box-shadow: inset 3px 0 0 var(--jv-match-current);
+    }
+
+    &:hover .jv__actions {
+      visibility: visible;
+    }
+  }
+
+  // Texto que coincide con la búsqueda
+  &__mark {
+    padding: 0 1px;
+    border-radius: 2px;
+    background: var(--jv-match);
+    color: inherit;
+  }
+
+  &__line--current &__mark {
+    background: var(--jv-match-current);
+    color: #fff;
+  }
+
+  // Botones de copiar: solo se ven al pasar el ratón por la línea
+  &__actions {
+    display: inline-flex;
+    gap: 0.1rem;
+    margin-left: 0.6rem;
+    visibility: hidden;
+  }
+
+  &__copy {
+    @include reset-button;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 4px;
+    color: var(--jv-muted);
+    cursor: pointer;
+
+    svg {
+      width: 0.85rem;
+      height: 0.85rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    &:hover,
+    &:focus-visible {
+      background: var(--jv-badge-bg);
+      color: var(--jv-primary);
+      visibility: visible;
+    }
+  }
+
+  &__ok {
+    stroke: var(--jv-string) !important;
   }
 
   // Número de línea: columna fija a la izquierda, también con scroll horizontal
@@ -303,6 +368,82 @@
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
+    }
+  }
+}
+
+// Buscador, fijo arriba al hacer scroll
+.jv-search {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0.5rem 0.35rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--jv-border);
+  border-radius: 6px;
+  background: var(--jv-gutter-bg);
+  font-size: 0.8rem;
+
+  &:focus-within {
+    border-color: var(--jv-primary);
+  }
+
+  &__icon {
+    flex: 0 0 auto;
+    width: 0.85rem;
+    height: 0.85rem;
+    fill: none;
+    stroke: var(--jv-muted);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+
+    &::placeholder {
+      color: var(--jv-muted);
+      opacity: 0.7;
+    }
+  }
+
+  &__status {
+    flex: 0 0 auto;
+    color: var(--jv-muted);
+    font-size: 0.72rem;
+    white-space: nowrap;
+
+    &--none {
+      color: var(--jv-error);
+    }
+  }
+
+  &__nav {
+    @include reset-button;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 4px;
+    color: var(--jv-muted);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--jv-badge-bg);
+      color: var(--jv-primary);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
     }
   }
 }

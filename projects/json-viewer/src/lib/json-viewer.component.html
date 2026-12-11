@@ -30,6 +30,30 @@
 
 <!-- Modo lectura -->
 <ng-template #viewTpl>
+  <!-- Buscador: Enter siguiente, Mayús + Enter anterior, Esc borra -->
+  <div class="jv-search" *ngIf="searchable && root" role="search">
+    <svg class="jv-search__icon" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" />
+    </svg>
+    <input
+      class="jv-search__input"
+      type="search"
+      [value]="query"
+      [placeholder]="t.search"
+      [attr.aria-label]="t.search"
+      spellcheck="false"
+      autocomplete="off"
+      (input)="search($any($event.target).value)"
+      (keydown)="onSearchKeydown($event)" />
+    <ng-container *ngIf="query">
+      <span class="jv-search__status" [class.jv-search__status--none]="!matches.length">{{ matchStatus }}</span>
+      <button type="button" class="jv-search__nav" [title]="t.previous" [attr.aria-label]="t.previous"
+        [disabled]="!matches.length" (click)="goToMatch(-1)">↑</button>
+      <button type="button" class="jv-search__nav" [title]="t.next" [attr.aria-label]="t.next"
+        [disabled]="!matches.length" (click)="goToMatch(1)">↓</button>
+    </ng-container>
+  </div>
+
   <div class="jv" [class.jv--no-ln]="!showLineNumbers" *ngIf="root; else emptyTpl">
     <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: root }"></ng-container>
   </div>
@@ -45,7 +69,11 @@
     [class.jv__block--selected]="isSelected(node)"
     [attr.data-pointer]="node.pointer">
     <!-- Línea de apertura (o la línea completa si es primitivo / está plegado / está vacío) -->
-    <div class="jv__line" [class.jv__line--error]="hasError(node)">
+    <div
+      class="jv__line"
+      [class.jv__line--error]="hasError(node)"
+      [class.jv__line--match]="matchOf(node)"
+      [class.jv__line--current]="isCurrentMatch(node)">
       <span class="jv__ln" *ngIf="showLineNumbers">{{ node.line }}</span>
       <span class="jv__indent" [style.width.rem]="node.depth * 1.1"></span>
       <button
@@ -61,12 +89,18 @@
 
       <span *ngIf="node.index !== null" class="jv__index">{{ node.index }}</span>
       <ng-container *ngIf="node.name !== null">
-        <span class="jv__key" [title]="keyTitle ?? t.selectKey" (click)="keySelect.emit(node.pointer)">"{{ node.name }}"</span><span class="jv__punct">: </span>
+        <span class="jv__key" [title]="keyTitle ?? t.selectKey" (click)="keySelect.emit(node.pointer)">"<ng-container
+            *ngIf="matchOf(node)?.keyParts as parts; else plainKey"><ng-container
+            *ngFor="let p of parts; trackBy: trackPart"><mark *ngIf="p.match; else txt" class="jv__mark">{{ p.text }}</mark><ng-template #txt>{{ p.text }}</ng-template></ng-container></ng-container><ng-template
+            #plainKey>{{ node.name }}</ng-template>"</span><span class="jv__punct">: </span>
       </ng-container>
 
       <ng-container [ngSwitch]="node.kind">
         <ng-container *ngSwitchCase="'primitive'">
-          <span [ngClass]="node.cssClass">{{ node.display }}</span><span class="jv__punct" *ngIf="!node.last">,</span>
+          <span [ngClass]="node.cssClass"><ng-container
+            *ngIf="matchOf(node)?.valueParts as parts; else plainValue"><ng-container
+            *ngFor="let p of parts; trackBy: trackPart"><mark *ngIf="p.match; else txt" class="jv__mark">{{ p.text }}</mark><ng-template #txt>{{ p.text }}</ng-template></ng-container></ng-container><ng-template
+            #plainValue>{{ node.display }}</ng-template></span><span class="jv__punct" *ngIf="!node.last">,</span>
         </ng-container>
         <ng-container *ngSwitchDefault>
           <span class="jv__punct" (click)="node.depth > 0 && keySelect.emit(node.pointer)">{{ open(node) }}</span>
@@ -79,6 +113,22 @@
           </ng-container>
         </ng-container>
       </ng-container>
+
+      <!-- Copiar valor / ruta: aparecen al pasar el ratón por la línea -->
+      <span class="jv__actions" *ngIf="copyable && (copyValue || copyPath)">
+        <button type="button" class="jv__copy" *ngIf="copyValue" (click)="copyNodeValue(node)"
+          [title]="isCopied(node, 'value') ? t.copied : t.copyValue" [attr.aria-label]="t.copyValue">
+          <svg *ngIf="!isCopied(node, 'value'); else okIcon" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M3.5 10.5h-1v-8h8v1" />
+          </svg>
+        </button>
+        <button type="button" class="jv__copy" *ngIf="copyPath && node.depth > 0" (click)="copyNodePath(node)"
+          [title]="isCopied(node, 'path') ? t.copied : t.copyPath" [attr.aria-label]="t.copyPath">
+          <svg *ngIf="!isCopied(node, 'path'); else okIcon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 8h3.5M9 4.5 12.5 8 9 11.5" /><circle cx="2.5" cy="8" r="1" />
+          </svg>
+        </button>
+      </span>
     </div>
 
     <!-- Hijos y cierre -->
@@ -94,4 +144,9 @@
       </div>
     </ng-container>
   </div>
+</ng-template>
+
+<!-- Icono de copiado correctamente -->
+<ng-template #okIcon>
+  <svg viewBox="0 0 16 16" aria-hidden="true" class="jv__ok"><path d="M3 8.5 6.5 12 13 4.5" /></svg>
 </ng-template>

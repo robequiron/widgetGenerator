@@ -56,6 +56,10 @@ Las claves usan el formato JSON Pointer con `#` delante: `#` es la raíz y
 | `defaultDepth` | `number` | `2` | Niveles desplegados al empezar (0 = solo la raíz) |
 | `showLineNumbers` | `boolean` | `true` | Números de línea, en lectura y en edición |
 | `editable` | `boolean` | `false` | Permite pasar a modo edición con `edit()` |
+| `searchable` | `boolean` | `true` | Buscador de claves y valores encima del JSON |
+| `copyable` | `boolean` | `true` | Botones de copiar en cada línea, al pasar el ratón (activa o quita los dos) |
+| `copyValue` | `boolean` | `true` | Botón «Copiar valor» |
+| `copyPath` | `boolean` | `true` | Botón «Copiar ruta» |
 | `lang` | `string` | — | Idioma de los textos incluidos: `es` o `en` |
 | `texts` | `Partial<JvTexts>` | — | Traducciones propias, completas o solo algunos textos |
 | `emptyText`, `keyTitle`, `applyText`, `cancelText` | `string` | del idioma | Cambian un texto concreto |
@@ -67,10 +71,33 @@ Las claves usan el formato JSON Pointer con `#` delante: `#` es la raíz y
 | `keySelect` | `string` | Al pulsar una clave: su puntero (`#/config/columns`) |
 | `valueEdit` | `unknown` | Al aplicar un JSON editado y válido |
 | `editingChange` | `boolean` | Al entrar (`true`) o salir (`false`) del modo edición |
+| `copied` | `JvCopyEvent` | Tras copiar: `{ pointer, kind: 'value' \| 'path', text }` |
 
 ### Métodos
 
-`edit()`, `cancelEdit()`, `applyEdit()`, `expandAll()`, `collapseAll()`.
+`edit()`, `cancelEdit()`, `applyEdit()`, `expandAll()`, `collapseAll()`, `search(texto)`,
+`goToMatch(1 | -1)`.
+
+### Buscador
+
+Busca el texto en las claves y en los valores, sin distinguir mayúsculas. Resalta las
+coincidencias, abre los bloques que las contienen (sin cambiar lo que el usuario había
+plegado) y muestra la posición: «2 de 5». **Enter** va al siguiente resultado,
+**Mayús + Enter** al anterior y **Esc** borra la búsqueda. Al cambiar el JSON, los
+resultados se recalculan.
+
+### Copiar
+
+Al pasar el ratón por una línea aparecen dos botones, que se activan por separado con
+`[copyValue]` y `[copyPath]` (o los dos a la vez con `[copyable]`):
+
+- **Copiar valor**: un texto se copia tal cual; un número, booleano, objeto o array,
+  como JSON formateado.
+- **Copiar ruta**: la ruta como se escribiría en JavaScript, p. ej.
+  `config.columns[0]["fhir-path"]`.
+
+Funciona también sin HTTPS (usa un método alternativo si el navegador no deja usar el
+portapapeles).
 
 En modo edición: **Ctrl/⌘ + Enter** aplica, **Esc** cancela y **Tab** inserta dos espacios.
 No se puede aplicar un JSON con errores de sintaxis ni con claves repetidas; la línea
@@ -95,12 +122,20 @@ Los textos están en ficheros JSON, uno por idioma, en `i18n/` dentro del paquet
   "invalidJson": "JSON no válido {location}: {detail}",
   "duplicateKey": "Clave repetida «{key}»{path} {location}{more}",
   "inPath": " en {path}",
-  "andMore": " (y {count} más)"
+  "andMore": " (y {count} más)",
+  "search": "Buscar clave o valor",
+  "matchCount": "{current} de {count}",
+  "noMatches": "Sin coincidencias",
+  "previous": "Anterior (Mayús + Enter)",
+  "next": "Siguiente (Enter)",
+  "copyValue": "Copiar valor",
+  "copyPath": "Copiar ruta",
+  "copied": "Copiado"
 }
 ```
 
 - Los datos van en huecos entre llaves: `{count}`, `{line}`, `{column}`, `{key}`,
-  `{path}`, `{more}`, `{location}`, `{detail}`. Se traducen los textos, nunca las
+  `{path}`, `{more}`, `{location}`, `{detail}`, `{current}`. Se traducen los textos, nunca las
   claves ni los huecos.
 - `items` y `properties` llevan singular (`one`) y plural (`other`).
 - `{detail}` es el mensaje técnico del navegador y sale en su idioma.
@@ -129,7 +164,15 @@ Los textos están en ficheros JSON, uno por idioma, en `i18n/` dentro del paquet
   "invalidJson": "JSON non valide {location} : {detail}",
   "duplicateKey": "Clé dupliquée « {key} »{path} {location}{more}",
   "inPath": " dans {path}",
-  "andMore": " (et {count} de plus)"
+  "andMore": " (et {count} de plus)",
+  "search": "Rechercher une clé ou une valeur",
+  "matchCount": "{current} sur {count}",
+  "noMatches": "Aucun résultat",
+  "previous": "Précédent (Maj + Entrée)",
+  "next": "Suivant (Entrée)",
+  "copyValue": "Copier la valeur",
+  "copyPath": "Copier le chemin",
+  "copied": "Copié"
 }
 ```
 
@@ -180,6 +223,8 @@ token `JV_TEXTS` → español.
 | `JV_TEXTS_ES`, `JV_TEXTS_EN`, `JV_I18N` | Textos incluidos |
 | `jvFormat(texto, datos)` | Rellena los huecos: `jvFormat('{count} elementos', { count: 3 })` |
 | `jvPlural(plural, n)` | Elige singular o plural |
+| `valueAtPointer(json, puntero)` | Valor en un puntero: `valueAtPointer(json, '#/config/columns/0')` |
+| `readablePath(json, puntero)` | Ruta legible: `config.columns[0].name` |
 
 ## Estilos
 
@@ -194,6 +239,7 @@ PrimeNG si existen (`--primary-color`, `--surface-border`…).
 | `--jv-color-primary` | Selección y foco |
 | `--jv-color-selected`, `--jv-color-hover` | Fondo del bloque seleccionado y al pasar el ratón |
 | `--jv-color-error` | Errores |
+| `--jv-color-match`, `--jv-color-match-current` | Resaltado de la búsqueda y del resultado actual |
 | `--jv-color-border`, `--jv-color-badge`, `--jv-color-gutter` | Bordes, resúmenes plegados, fondo |
 
 ```css

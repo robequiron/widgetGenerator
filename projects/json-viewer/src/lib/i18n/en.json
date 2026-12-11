@@ -1,8 +1,14 @@
 {
   "empty": "No data.",
   "selectKey": "Select",
-  "items": { "one": "1 item", "other": "{count} items" },
-  "properties": { "one": "1 property", "other": "{count} properties" },
+  "items": {
+    "one": "1 item",
+    "other": "{count} items"
+  },
+  "properties": {
+    "one": "1 property",
+    "other": "{count} properties"
+  },
   "apply": "Apply",
   "cancel": "Cancel",
   "valid": "Valid JSON",
@@ -11,5 +17,13 @@
   "invalidJson": "Invalid JSON {location}: {detail}",
   "duplicateKey": "Duplicate key \"{key}\"{path} {location}{more}",
   "inPath": " in {path}",
-  "andMore": " (and {count} more)"
+  "andMore": " (and {count} more)",
+  "search": "Search key or value",
+  "matchCount": "{current} of {count}",
+  "noMatches": "No matches",
+  "previous": "Previous (Shift + Enter)",
+  "next": "Next (Enter)",
+  "copyValue": "Copy value",
+  "copyPath": "Copy path",
+  "copied": "Copied"
 }

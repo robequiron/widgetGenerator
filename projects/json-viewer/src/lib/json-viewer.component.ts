@@ -9,15 +9,35 @@ import {
   Output,
   SimpleChanges,
 } from "@angular/core";
-import { JV_I18N, JV_TEXTS, JvTexts, jvPlural } from "./json-viewer.i18n";
+import { JV_I18N, JV_TEXTS, JvTexts, jvFormat, jvPlural } from "./json-viewer.i18n";
 import {
   buildNode,
   duplicateKeysIssue,
   JV_ROOT_KEY,
   JvNode,
   JvTextError,
+  JvTextPart,
   jsonSyntaxIssue,
+  readablePath,
+  splitMatches,
+  valueAtPointer,
 } from "./json-viewer.utils";
+
+/** Lo que se ha copiado al portapapeles. */
+export interface JvCopyEvent {
+  /** Puntero del nodo: "#/config/columns/0". */
+  pointer: string;
+  /** "value": su valor (JSON formateado o el texto tal cual); "path": su ruta. */
+  kind: "value" | "path";
+  text: string;
+}
+
+/** Coincidencias de la búsqueda en un nodo: los trozos de su clave y de su valor. */
+interface JvMatch {
+  node: JvNode;
+  keyParts: JvTextPart[] | null;
+  valueParts: JvTextPart[] | null;
+}
 
 
 @Component({
@@ -49,6 +69,14 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   @Input() emptyText?: string;
   /** Texto de ayuda al pasar el ratón por una clave (por defecto, el del idioma). */
   @Input() keyTitle?: string;
+  /** Muestra el buscador encima del JSON. */
+  @Input() searchable = true;
+  /** Muestra en cada línea, al pasar el ratón, los botones de copiar (los dos a la vez). */
+  @Input() copyable = true;
+  /** Botón "Copiar valor" (solo si copyable está activo). */
+  @Input() copyValue = true;
+  /** Botón "Copiar ruta" (solo si copyable está activo). */
+  @Input() copyPath = true;
   // ---- Edición (opcional) ----
   /** Permite pasar a modo edición (por defecto el visor es de solo lectura). */
   @Input() editable = false;
@@ -66,6 +94,24 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   @Output() readonly editingChange = new EventEmitter<boolean>();
   /** Al pulsar una clave del JSON, se pide seleccionar ese nodo. */
   @Output() readonly keySelect = new EventEmitter<string>();
+  /** Tras copiar un valor o una ruta al portapapeles. */
+  @Output() readonly copied = new EventEmitter<JvCopyEvent>();
+
+  // ---- Búsqueda ----
+  /** Texto buscado. */
+  query = "";
+  /** Nodos que coinciden, en el orden del JSON. */
+  matches: JvMatch[] = [];
+  /** Posición del resultado actual en `matches` (-1 si no hay). */
+  current = -1;
+  private readonly matchByPointer = new Map<string, JvMatch>();
+  /** Bloques que se abren para enseñar los resultados (sin tocar lo que plegó el usuario). */
+  private readonly revealed = new Set<string>();
+  private scrollTo: string | null = null;
+
+  /** Nodo y tipo recién copiados, para el aviso "Copiado". */
+  copiedKey: string | null = null;
+  private copiedTimer?: ReturnType<typeof setTimeout>;
 
   /** Si está en modo edición. */
   editing = false;
@@ -103,6 +149,8 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
           next: 1,
         });
       }
+      // Los resultados se recalculan con el JSON nuevo
+      if (this.query) this.runSearch(false);
     }
     if (changes["selectedKey"] && this.selectedKey) {
       this.revealPath(this.selectedKey);
@@ -111,14 +159,155 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   }
 
   ngAfterViewChecked(): void {
-    if (!this.scrollPending || !this.selectedKey) {
-      return;
+    let pointer: string | null = null;
+    if (this.scrollTo) {
+      pointer = this.scrollTo;
+      this.scrollTo = null;
+    } else if (this.scrollPending && this.selectedKey) {
+      pointer = this.selectedKey;
+      this.scrollPending = false;
     }
-    this.scrollPending = false;
-    const selector = `[data-pointer="${CSS.escape(this.selectedKey)}"]`;
+    if (!pointer) return;
+    const selector = `[data-pointer="${CSS.escape(pointer)}"]`;
     this.host.nativeElement
       .querySelector(selector)
       ?.scrollIntoView({ block: "nearest" });
+  }
+
+  // ---- Búsqueda ----
+
+  /** Busca un texto en las claves y en los valores (sin distinguir mayúsculas). */
+  search(query: string): void {
+    this.query = query;
+    this.runSearch(true);
+  }
+
+  /** Pasa al resultado siguiente (o al anterior con -1), dando la vuelta al final. */
+  goToMatch(step: 1 | -1): void {
+    if (!this.matches.length) return;
+    this.current = (this.current + step + this.matches.length) % this.matches.length;
+    this.scrollTo = this.matches[this.current].node.pointer;
+  }
+
+  /** Enter: siguiente; Mayús + Enter: anterior; Esc: borra la búsqueda. */
+  onSearchKeydown(event: KeyboardEvent): void {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      this.goToMatch(event.shiftKey ? -1 : 1);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      this.search("");
+    }
+  }
+
+  matchOf(node: JvNode): JvMatch | undefined {
+    return this.matchByPointer.get(node.pointer);
+  }
+
+  isCurrentMatch(node: JvNode): boolean {
+    return this.current >= 0 && this.matches[this.current]?.node === node;
+  }
+
+  /** "2 de 5", "Sin coincidencias" o nada si no se busca. */
+  get matchStatus(): string {
+    if (!this.query) return "";
+    if (!this.matches.length) return this.t.noMatches;
+    return jvFormat(this.t.matchCount, { current: this.current + 1, count: this.matches.length });
+  }
+
+  trackPart(index: number): number {
+    return index;
+  }
+
+  private runSearch(jumpToFirst: boolean): void {
+    this.matches = [];
+    this.matchByPointer.clear();
+    this.revealed.clear();
+    const query = this.query.trim();
+    if (query && this.root) {
+      const visit = (node: JvNode): void => {
+        const keyParts =
+          node.name !== null && node.name.toLowerCase().includes(query.toLowerCase())
+            ? splitMatches(node.name, query)
+            : null;
+        const valueParts =
+          node.kind === "primitive" && node.display.toLowerCase().includes(query.toLowerCase())
+            ? splitMatches(node.display, query)
+            : null;
+        if (keyParts || valueParts) {
+          const match: JvMatch = { node, keyParts, valueParts };
+          this.matches.push(match);
+          this.matchByPointer.set(node.pointer, match);
+          this.revealAncestors(node.pointer);
+        }
+        node.children.forEach(visit);
+      };
+      visit(this.root);
+    }
+    const previous = this.current;
+    this.current = this.matches.length
+      ? jumpToFirst ? 0 : Math.min(Math.max(previous, 0), this.matches.length - 1)
+      : -1;
+    if (jumpToFirst && this.current >= 0) {
+      this.scrollTo = this.matches[0].node.pointer;
+    }
+  }
+
+  private revealAncestors(pointer: string): void {
+    let current = pointer;
+    while (current !== JV_ROOT_KEY) {
+      current = current.slice(0, current.lastIndexOf("/")) || JV_ROOT_KEY;
+      this.revealed.add(current);
+    }
+  }
+
+  // ---- Copiar ----
+
+  /** Copia el valor del nodo: un texto tal cual; lo demás, como JSON formateado. */
+  copyNodeValue(node: JvNode): void {
+    const value = valueAtPointer(this.value, node.pointer);
+    const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+    this.copy(node, "value", text);
+  }
+
+  /** Copia la ruta del nodo: config.columns[0].name */
+  copyNodePath(node: JvNode): void {
+    this.copy(node, "path", readablePath(this.value, node.pointer));
+  }
+
+  isCopied(node: JvNode, kind: "value" | "path"): boolean {
+    return this.copiedKey === `${kind}:${node.pointer}`;
+  }
+
+  private copy(node: JvNode, kind: "value" | "path", text: string): void {
+    const done = (): void => {
+      this.copiedKey = `${kind}:${node.pointer}`;
+      clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => (this.copiedKey = null), 1500);
+      this.copied.emit({ pointer: node.pointer, kind, text });
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => this.copyFallback(text) && done());
+    } else if (this.copyFallback(text)) {
+      done();
+    }
+  }
+
+  /** Copia sin la API del portapapeles (http sin https, navegadores antiguos). */
+  private copyFallback(text: string): boolean {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      area.remove();
+    }
   }
 
   /** Pasa a modo edición con el JSON actual formateado. */
@@ -187,11 +376,15 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   }
 
   isExpanded(node: JvNode): boolean {
+    // Mientras se busca, los bloques con resultados dentro se ven abiertos
+    if (this.revealed.has(node.pointer)) return true;
     return this.overrides.get(node.pointer) ?? node.depth < this.defaultDepth;
   }
 
   toggle(node: JvNode): void {
-    this.overrides.set(node.pointer, !this.isExpanded(node));
+    const open = this.isExpanded(node);
+    this.revealed.delete(node.pointer);
+    this.overrides.set(node.pointer, !open);
   }
 
   expandAll(): void {

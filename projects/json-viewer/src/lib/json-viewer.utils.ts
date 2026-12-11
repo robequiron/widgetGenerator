@@ -250,3 +250,63 @@ export function duplicateKeysIssue(text: string, t: JvTexts = JV_TEXTS_ES): JvTe
     line: first.line
   };
 }
+
+/** Segmentos de un puntero "#/config/columns/0" → ["config", "columns", "0"]. */
+export function pointerSegments(pointer: string): string[] {
+  return pointer
+    .slice(JV_ROOT_KEY.length)
+    .split('/')
+    .filter(Boolean)
+    .map(segment => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
+}
+
+/** Valor del JSON en un puntero ("#" es la raíz). */
+export function valueAtPointer(value: unknown, pointer: string): unknown {
+  let current = value;
+  for (const segment of pointerSegments(pointer)) {
+    if (current === null || typeof current !== 'object') return undefined;
+    current = (current as Record<string, unknown>)[segment];
+  }
+  return current;
+}
+
+/**
+ * Ruta legible de un puntero, como se escribiría en JavaScript:
+ * "#/config/columns/0/fhir-path" → config.columns[0]["fhir-path"]. La raíz es "$".
+ */
+export function readablePath(value: unknown, pointer: string): string {
+  let out = '';
+  let current = value;
+  for (const segment of pointerSegments(pointer)) {
+    if (Array.isArray(current)) {
+      out += `[${segment}]`;
+    } else if (/^[A-Za-z_$][\w$]*$/.test(segment)) {
+      out += out ? `.${segment}` : segment;
+    } else {
+      out += `[${JSON.stringify(segment)}]`;
+    }
+    current = current && typeof current === 'object' ? (current as Record<string, unknown>)[segment] : undefined;
+  }
+  return out || '$';
+}
+
+/** Trozos de un texto con las coincidencias marcadas, para resaltarlas. */
+export interface JvTextPart {
+  text: string;
+  match: boolean;
+}
+
+/** Parte el texto en trozos que coinciden (sin distinguir mayúsculas) y que no. */
+export function splitMatches(text: string, query: string): JvTextPart[] {
+  const parts: JvTextPart[] = [];
+  const lower = text.toLowerCase();
+  const q = query.toLowerCase();
+  let from = 0;
+  for (let at = lower.indexOf(q); q && at >= 0; at = lower.indexOf(q, at + q.length)) {
+    if (at > from) parts.push({ text: text.slice(from, at), match: false });
+    parts.push({ text: text.slice(at, at + q.length), match: true });
+    from = at + q.length;
+  }
+  if (from < text.length) parts.push({ text: text.slice(from), match: false });
+  return parts;
+}
