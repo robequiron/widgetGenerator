@@ -18,6 +18,8 @@ const SCHEMA_URL = 'assets/schemas/widget.schema.json';
 const SAMPLE_RESOURCE_URL = 'assets/fhir/patient-example.json';
 /** El último recurso usado en el evaluador se recuerda en este navegador. */
 const RESOURCE_STORAGE_KEY = 'widget-generator.fhirpath-resource';
+/** Las variables de entorno del evaluador también se recuerdan en este navegador. */
+const ENVIRONMENT_STORAGE_KEY = 'widget-generator.fhirpath-environment';
 
 @Component({
   selector: 'app-root',
@@ -56,7 +58,9 @@ const RESOURCE_STORAGE_KEY = 'widget-generator.fhirpath-resource';
         *ngIf="evaluatorRequest"
         [expression]="evaluatorRequest.expression"
         [resource]="resource"
+        [environment]="environment"
         (resourceChange)="saveResource($event)"
+        (environmentChange)="saveEnvironment($event)"
         (apply)="useExpression($event)"
         (cancel)="closeEvaluator()"></fpe-evaluator>
     </p-dialog>
@@ -79,6 +83,8 @@ export class AppComponent {
   evaluatorRequest: FhirPathEvaluateRequest | null = null;
   /** Recurso con el que se abre el evaluador. */
   resource: unknown = null;
+  /** Variables de entorno (%nombre) del evaluador FHIRPath. */
+  environment: Record<string, unknown> = this.loadSavedEnvironment();
   /** Último recurso escrito en el evaluador (se usa la próxima vez que se abra). */
   private lastResource: unknown = null;
 
@@ -121,6 +127,25 @@ export class AppComponent {
       localStorage.setItem(RESOURCE_STORAGE_KEY, JSON.stringify(resource));
     } catch {
       /* sin localStorage: no se recuerda */
+    }
+  }
+
+  saveEnvironment(environment: Record<string, unknown>): void {
+    this.environment = environment;
+    try {
+      localStorage.setItem(ENVIRONMENT_STORAGE_KEY, JSON.stringify(environment));
+    } catch {
+      /* sin localStorage: no se recuerda */
+    }
+  }
+
+  private loadSavedEnvironment(): Record<string, unknown> {
+    try {
+      const raw = localStorage.getItem(ENVIRONMENT_STORAGE_KEY);
+      const value = raw ? JSON.parse(raw) : null;
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    } catch {
+      return {};
     }
   }
 

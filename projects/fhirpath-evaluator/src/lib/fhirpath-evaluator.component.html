@@ -12,6 +12,35 @@
     (input)="onExpressionInput($any($event.target).value)"
     (keydown)="onExpressionKeydown($event)"></textarea>
 
+  <!-- Variables de entorno: un objeto JSON; cada clave se usa en la expresión como %clave -->
+  <section class="fpe__pane fpe__env" *ngIf="showEnvironment">
+    <div class="fpe__pane-head">
+      <span class="fpe__label">Variables de entorno</span>
+      <span class="fpe__meta fpe__env-names" *ngIf="!editingEnvironment && environmentNames.length">
+        {{ environmentNames.join(' · ') }}
+      </span>
+      <span class="fpe__meta" *ngIf="editingEnvironment">editando</span>
+      <button
+        *ngIf="!editingEnvironment"
+        type="button"
+        class="fpe__link"
+        (click)="environmentViewer.edit()">Editar</button>
+    </div>
+    <p class="fpe__notice fpe__notice--error" *ngIf="environmentError">{{ environmentError }}</p>
+    <div class="fpe__box fpe__box--env">
+      <jv-json-viewer
+        #environmentViewer
+        [value]="currentEnvironment"
+        [editable]="true"
+        [defaultDepth]="2"
+        [searchable]="false"
+        applyText="Aplicar"
+        emptyText="Sin variables."
+        (valueEdit)="onEnvironmentEdit($event)"
+        (editingChange)="editingEnvironment = $event"></jv-json-viewer>
+    </div>
+  </section>
+
   <div class="fpe__grid">
     <!-- Recurso -->
     <section class="fpe__pane">

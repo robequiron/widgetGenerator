@@ -84,6 +84,25 @@
     background: var(--fpe-bg-alt);
   }
 
+  // Variables de entorno: caja más baja que la del recurso y el resultado
+  &__box--env {
+    min-height: 4.5rem;
+    max-height: 14rem;
+  }
+
+  &__env {
+    margin-bottom: 0.75rem;
+  }
+
+  &__env-names {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--fpe-font);
+  }
+
   &__notice {
     margin: 0.5rem 0.75rem;
     color: var(--fpe-muted);
