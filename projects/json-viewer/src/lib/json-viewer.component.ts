@@ -9,36 +9,21 @@ import {
   Output,
   SimpleChanges,
 } from "@angular/core";
-import { JV_I18N, JV_TEXTS, JvTexts, jvFormat, jvPlural } from "./json-viewer.i18n";
+import { JV_I18N, JV_TEXTS, jvFormat, jvPlural } from "./json-viewer.i18n";
+import { JvCopyEvent } from "./models/copy.model";
+import { JvTextError } from "./models/json-check.model";
+import { JvNode } from "./models/node.model";
+import { JvMatch } from "./models/search.model";
+import { JvTexts } from "./models/texts.model";
 import {
   buildNode,
   duplicateKeysIssue,
   JV_ROOT_KEY,
-  JvNode,
-  JvTextError,
-  JvTextPart,
   jsonSyntaxIssue,
   readablePath,
   splitMatches,
   valueAtPointer,
 } from "./json-viewer.utils";
-
-/** Lo que se ha copiado al portapapeles. */
-export interface JvCopyEvent {
-  /** Puntero del nodo: "#/config/columns/0". */
-  pointer: string;
-  /** "value": su valor (JSON formateado o el texto tal cual); "path": su ruta. */
-  kind: "value" | "path";
-  text: string;
-}
-
-/** Coincidencias de la búsqueda en un nodo: los trozos de su clave y de su valor. */
-interface JvMatch {
-  node: JvNode;
-  keyParts: JvTextPart[] | null;
-  valueParts: JvTextPart[] | null;
-}
-
 
 @Component({
   selector: "jv-json-viewer",
@@ -85,9 +70,6 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   /** Texto del botón Cancelar (por defecto, el del idioma). */
   @Input() cancelText?: string;
 
-  /** Textos en uso: los del idioma, con los cambios de [texts] encima. */
-  t: JvTexts;
-
   /** JSON editado y válido, al pulsar Aplicar. Quien lo use decide qué hacer con él. */
   @Output() readonly valueEdit = new EventEmitter<unknown>();
   /** Se emite al entrar (true) o salir (false) del modo edición. */
@@ -97,31 +79,38 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   /** Tras copiar un valor o una ruta al portapapeles. */
   @Output() readonly copied = new EventEmitter<JvCopyEvent>();
 
-  // ---- Búsqueda ----
+  /** Textos en uso: los del idioma, con los cambios de [texts] encima. */
+  t: JvTexts;
+  /** Árbol de bloques que se pinta. */
+  root: JvNode | null = null;
+  /** Si está en modo edición. */
+  editing = false;
+  /** Texto que se está editando. */
+  draft = "";
   /** Texto buscado. */
   query = "";
   /** Nodos que coinciden, en el orden del JSON. */
   matches: JvMatch[] = [];
   /** Posición del resultado actual en `matches` (-1 si no hay). */
   current = -1;
+  /** Nodo y tipo recién copiados, para el aviso "Copiado". */
+  copiedKey: string | null = null;
+
+  /** Bloques que el usuario ha abierto o cerrado a mano. */
+  private readonly overrides = new Map<string, boolean>();
+  /** Coincidencias de la búsqueda por puntero. */
   private readonly matchByPointer = new Map<string, JvMatch>();
   /** Bloques que se abren para enseñar los resultados (sin tocar lo que plegó el usuario). */
   private readonly revealed = new Set<string>();
-  private scrollTo: string | null = null;
-
-  /** Nodo y tipo recién copiados, para el aviso "Copiado". */
-  copiedKey: string | null = null;
-  private copiedTimer?: ReturnType<typeof setTimeout>;
-
-  /** Si está en modo edición. */
-  editing = false;
-  /** Texto que se está editando. */
-  draft = "";
   /** Error del texto (sintaxis o clave repetida), o null si es válido. */
   private draftIssue: JvTextError | null = null;
-  root: JvNode | null = null;
-  private readonly overrides = new Map<string, boolean>();
+  /** Números de línea del texto en edición (se reutiliza mientras no cambie el número de líneas). */
+  private lineNumbersCache: number[] = [];
+  /** Hay que desplazarse al bloque seleccionado tras pintar. */
   private scrollPending = false;
+  /** Puntero del resultado de búsqueda al que desplazarse tras pintar. */
+  private scrollTo: string | null = null;
+  private copiedTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
     private readonly host: ElementRef<HTMLElement>,
@@ -364,7 +353,6 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
     }
     return this.lineNumbersCache;
   }
-  private lineNumbersCache: number[] = [];
 
   /** Línea del error (sintaxis o clave repetida), para marcarla en rojo. */
   get draftErrorLine(): number | null {

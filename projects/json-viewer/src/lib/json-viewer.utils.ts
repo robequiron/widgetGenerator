@@ -1,4 +1,8 @@
-import { JV_TEXTS_ES, JvTexts, jvFormat } from './json-viewer.i18n';
+import { JV_TEXTS_ES, jvFormat } from './json-viewer.i18n';
+import { DuplicateKey, DuplicateKeyLevel, JvTextError } from './models/json-check.model';
+import { JvNode } from './models/node.model';
+import { JvTextPart } from './models/search.model';
+import { JvTexts } from './models/texts.model';
 
 /**
  * Utilidades del visor JSON: funciones puras (no dependen de Angular ni del
@@ -12,30 +16,6 @@ export const JV_ROOT_KEY = '#';
 /** Escapa un segmento de ruta según JSON Pointer (RFC 6901): "~" → "~0", "/" → "~1". */
 export function escapeSegment(segment: string | number): string {
   return String(segment).replace(/~/g, '~0').replace(/\//g, '~1');
-}
-
-/** Tipo de bloque del visor. */
-export type JvKind = 'object' | 'array' | 'primitive';
-
-/** Un bloque del visor: un valor del JSON con su ruta, sus hijos y sus líneas. */
-export interface JvNode {
-  /** JSON Pointer con el mismo formato que las claves del árbol: "#/config/columns/0". */
-  pointer: string;
-  /** Nombre de la propiedad; null en la raíz y en los elementos de un array. */
-  name: string | null;
-  /** Índice dentro de un array (se muestra en gris como referencia). */
-  index: number | null;
-  kind: JvKind;
-  depth: number;
-  count: number;
-  display: string;
-  cssClass: string;
-  children: JvNode[];
-  last: boolean;
-  /** Número de línea de su apertura en el JSON completo formateado (empieza en 1). */
-  line: number;
-  /** Número de línea de su cierre ("}" o "]"); igual a `line` si no tiene hijos. */
-  closeLine: number;
 }
 
 /**
@@ -115,12 +95,6 @@ export function jsonSyntaxError(text: string, t: JvTexts = JV_TEXTS_ES): string 
   return jsonSyntaxIssue(text, t)?.message ?? null;
 }
 
-/** Error de un texto JSON: el mensaje ya traducido y la línea (si se conoce). */
-export interface JvTextError {
-  message: string;
-  line: number | null;
-}
-
 /** Como jsonSyntaxError, pero devuelve también la línea del error. */
 export function jsonSyntaxIssue(text: string, t: JvTexts = JV_TEXTS_ES): JvTextError | null {
   try {
@@ -153,15 +127,6 @@ export function jsonSyntaxIssue(text: string, t: JvTexts = JV_TEXTS_ES): JvTextE
   }
 }
 
-/** Clave repetida dentro de un mismo objeto del texto JSON. */
-export interface DuplicateKey {
-  key: string;
-  /** Ruta del objeto que la contiene, p. ej. "config.columns[].columnField[]" ("" en la raíz). */
-  path: string;
-  line: number;
-  column: number;
-}
-
 /**
  * Busca claves repetidas en un mismo objeto. JSON.parse las acepta sin avisar
  * y se queda con la última, así que la primera se perdería sin que nadie lo note.
@@ -169,15 +134,7 @@ export interface DuplicateKey {
  * el conjunto de claves que ya han aparecido. Supone que el texto es JSON válido.
  */
 export function findDuplicateKeys(text: string): DuplicateKey[] {
-  interface Level {
-    isObject: boolean;
-    keys: Set<string>;
-    /** Nombre con el que se entra a este nivel desde el padre ("columns", "[]"…). */
-    label: string;
-    /** Última clave leída en este objeto: da nombre al siguiente nivel. */
-    lastKey: string;
-  }
-  const stack: Level[] = [];
+  const stack: DuplicateKeyLevel[] = [];
   const found: DuplicateKey[] = [];
   let line = 1;
   let lineStart = 0;
@@ -288,12 +245,6 @@ export function readablePath(value: unknown, pointer: string): string {
     current = current && typeof current === 'object' ? (current as Record<string, unknown>)[segment] : undefined;
   }
   return out || '$';
-}
-
-/** Trozos de un texto con las coincidencias marcadas, para resaltarlas. */
-export interface JvTextPart {
-  text: string;
-  match: boolean;
 }
 
 /** Parte el texto en trozos que coinciden (sin distinguir mayúsculas) y que no. */
