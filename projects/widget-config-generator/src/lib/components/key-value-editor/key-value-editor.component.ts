@@ -1,32 +1,8 @@
 import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
-import { AbstractControl, FormArray, FormControl, FormGroup, ValidationErrors } from '@angular/forms';
+import { FormArray, FormControl, FormGroup } from '@angular/forms';
 import { Subscription } from 'rxjs';
-
-/** Propiedad ya conocida de un mapa propiedad-valor (sale de `properties` en el esquema). */
-export interface KnownKey {
-  key: string;
-  type: 'string' | 'boolean' | 'number' | 'integer';
-  description?: string;
-  /** Valores permitidos (enum): se ofrecen como sugerencias al escribir el valor. */
-  options?: string[];
-}
-
-type KvRow = FormGroup<{ key: FormControl<string>; value: FormControl<unknown> }>;
-
-function createRow(key = '', value: unknown = ''): KvRow {
-  return new FormGroup({
-    key: new FormControl(key, { nonNullable: true }),
-    value: new FormControl<unknown>(value)
-  });
-}
-
-/** Un objeto no puede tener dos claves iguales: si se repiten, no se guarda nada hasta corregirlo. */
-function uniqueKeysValidator(control: AbstractControl): ValidationErrors | null {
-  const rows = (control as FormArray<KvRow>).controls;
-  const keys = rows.map(r => r.controls.key.value.trim()).filter(Boolean);
-  const duplicated = [...new Set(keys.filter((k, i) => keys.indexOf(k) !== i))];
-  return duplicated.length ? { duplicateKeys: duplicated } : null;
-}
+import { KnownKey, KvRow } from '../../models/key-value.model';
+import { uniqueKeysValidator } from '../../validators/unique-keys.validator';
 
 let nextId = 0;
 
@@ -79,11 +55,11 @@ export class KeyValueEditorComponent implements OnChanges, OnDestroy {
   }
 
   addRow(): void {
-    this.rows.push(createRow());
+    this.rows.push(this.createRow());
   }
 
   addKnown(known: KnownKey): void {
-    this.rows.push(createRow(known.key, known.type === 'boolean' ? false : ''));
+    this.rows.push(this.createRow(known.key, known.type === 'boolean' ? false : ''));
   }
 
   removeRow(index: number): void {
@@ -111,11 +87,19 @@ export class KeyValueEditorComponent implements OnChanges, OnDestroy {
     return `${this.listId}-v${index}`;
   }
 
+  /** Crea una fila del editor: nombre de la propiedad y su valor. */
+  private createRow(key = '', value: unknown = ''): KvRow {
+    return new FormGroup({
+      key: new FormControl(key, { nonNullable: true }),
+      value: new FormControl<unknown>(value)
+    });
+  }
+
   private reset(value: Record<string, unknown>): void {
     this.sub?.unsubscribe();
     this.rows = new FormArray<KvRow>(
       Object.entries(value).map(([k, v]) =>
-        createRow(k, typeof v === 'boolean' ? v : v === null || v === undefined ? '' : String(v))
+        this.createRow(k, typeof v === 'boolean' ? v : v === null || v === undefined ? '' : String(v))
       ),
       { validators: uniqueKeysValidator }
     );

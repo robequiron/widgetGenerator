@@ -9,14 +9,14 @@
     "build:lib": "ng build json-viewer && ng build fhirpath-evaluator && ng build widget-config-generator",
     "watch:lib": "ng build widget-config-generator --watch --configuration development",
     "build:json-viewer": "ng build json-viewer",
-    "build:fhirpath-evaluator": "ng build fhirpath-evaluator",
-    "build:widget-config-generator": "ng build widget-config-generator",
+    "build:fhirpath-evaluator": "ng build json-viewer && ng build fhirpath-evaluator",
+    "build:widget-config-generator": "ng build json-viewer && ng build widget-config-generator",
     "publish:json-viewer:check": "ng build json-viewer && npm publish ./dist/json-viewer --dry-run",
     "publish:json-viewer": "ng build json-viewer && npm publish ./dist/json-viewer",
-    "publish:fhirpath-evaluator:check": "ng build fhirpath-evaluator && npm publish ./dist/fhirpath-evaluator --dry-run",
-    "publish:fhirpath-evaluator": "ng build fhirpath-evaluator && npm publish ./dist/fhirpath-evaluator",
-    "publish:widget-config-generator:check": "ng build widget-config-generator && npm publish ./dist/widget-config-generator --dry-run",
-    "publish:widget-config-generator": "ng build widget-config-generator && npm publish ./dist/widget-config-generator"
+    "publish:fhirpath-evaluator:check": "ng build json-viewer && ng build fhirpath-evaluator && npm publish ./dist/fhirpath-evaluator --dry-run",
+    "publish:fhirpath-evaluator": "ng build json-viewer && ng build fhirpath-evaluator && npm publish ./dist/fhirpath-evaluator",
+    "publish:widget-config-generator:check": "ng build json-viewer && ng build widget-config-generator && npm publish ./dist/widget-config-generator --dry-run",
+    "publish:widget-config-generator": "ng build json-viewer && ng build widget-config-generator && npm publish ./dist/widget-config-generator"
   },
   "engines": {
     "node": "^16.14.0 || ^18.10.0"

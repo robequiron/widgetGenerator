@@ -67,3 +67,15 @@ export interface ValidationIssue {
   keyword: string;
   message: string;
 }
+
+/** Sección plegable del formulario (x-ui.group en las propiedades). */
+export interface FieldGroup {
+  id: string;
+  label: string;
+  icon?: string;
+  /** Cómo empieza: plegada o desplegada (x-ui.groups[id].collapsed). */
+  collapsed: boolean;
+  fields: FieldDef[];
+  /** Propiedades objeto/array de la sección (p. ej. "tooltipList"): se muestran como accesos al árbol. */
+  childKeys: string[];
+}

@@ -1,5 +1,6 @@
 import { FieldControl, FieldDef } from '../models/field.model';
 import { JsonSchema, JsonSchemaType } from '../models/schema.model';
+import { I18nLanguage } from '../models/i18n.model';
 import { JsonPath, NodeKind } from '../models/tree.model';
 import { getIn, pathToKey, setIn } from './json-path';
 
@@ -518,12 +519,6 @@ function keyPath(value: unknown, key: string): JsonPath {
     current = current && typeof current === 'object' ? (current as Record<string, unknown>)[step as string] : undefined;
   }
   return path;
-}
-
-export interface I18nLanguage {
-  /** Código del idioma: nombre de la propiedad (p. ej. "es"). */
-  code: string;
-  label: string;
 }
 
 /** Idiomas disponibles: las propiedades del objeto de traducciones en el esquema. */

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Observable } from 'rxjs';
 import { getIn, pruneEmpty, removeIn, setIn } from '../core/json-path';
 import { createDefault, inferVirtuals, orderBySchema } from '../core/schema-utils';
 import { JsonSchema } from '../models/schema.model';
@@ -15,9 +15,6 @@ import { JsonPath } from '../models/tree.model';
  */
 @Injectable()
 export class WidgetConfigStore {
-  private readonly state = new BehaviorSubject<unknown>(undefined);
-  private rootSchema: JsonSchema = {};
-
   /**
    * Propiedades prohibidas ahora mismo por las reglas if/then del esquema
    * (claves "#/..."). Las calcula el generador; el formulario las oculta.
@@ -37,7 +34,17 @@ export class WidgetConfigStore {
    */
   readonly choices = new Map<string, number>();
 
-  readonly config$ = this.state.asObservable();
+  /** La configuración actual; emite con cada cambio. */
+  readonly config$: Observable<unknown>;
+
+  /** Configuración actual (fuente única de verdad). */
+  private readonly state = new BehaviorSubject<unknown>(undefined);
+  private rootSchema: JsonSchema = {};
+
+  constructor() {
+    // Se asigna aquí porque depende de `state`, declarado después (orden de la skill)
+    this.config$ = this.state.asObservable();
+  }
 
   get schema(): JsonSchema {
     return this.rootSchema;

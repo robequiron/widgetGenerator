@@ -9,29 +9,17 @@ import {
   deprecationOf,
   fieldDefFor,
   fieldDefs,
-  I18nLanguage,
   i18nLanguages,
   matchOption,
   primaryType,
   resolveSchema
 } from '../../core/schema-utils';
-import { KnownKey } from '../key-value-editor/key-value-editor.component';
-import { FhirPathEvaluateRequest, FieldChoice, FieldDef } from '../../models/field.model';
+import { I18nLanguage } from '../../models/i18n.model';
+import { KnownKey } from '../../models/key-value.model';
+import { FhirPathEvaluateRequest, FieldChoice, FieldDef, FieldGroup } from '../../models/field.model';
 import { JsonSchema } from '../../models/schema.model';
 import { AddOption, AddRequest, ConfigTreeNode, NodeKind } from '../../models/tree.model';
-import { WidgetConfigStore } from '../../services/widget-config.store';
-
-/** Sección plegable del formulario (x-ui.group en las propiedades). */
-interface FieldGroup {
-  id: string;
-  label: string;
-  icon?: string;
-  /** Cómo empieza: plegada o desplegada (x-ui.groups[id].collapsed). */
-  collapsed: boolean;
-  fields: FieldDef[];
-  /** Propiedades objeto/array de la sección (p. ej. "tooltipList"): se muestran como accesos al árbol. */
-  childKeys: string[];
-}
+import { WidgetConfigStore } from '../../utils/widget-config.store';
 
 function validatorsFor(field: FieldDef): ValidatorFn[] {
   const s = field.schema;
@@ -70,12 +58,22 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
   @Output() readonly fhirPathEvaluate = new EventEmitter<FhirPathEvaluateRequest>();
   @Output() readonly selectChild = new EventEmitter<ConfigTreeNode>();
 
+  /** Tipo del nodo: objeto, array, mapa propiedad-valor o valor simple. */
   kind: NodeKind = 'object';
+  /** Todos los campos simples del nodo. */
   fields: FieldDef[] = [];
   /** Campos sin sección: se muestran arriba, como siempre. */
   ungroupedFields: FieldDef[] = [];
   /** Secciones, en el orden en que aparece su primer campo. */
   fieldGroups: FieldGroup[] = [];
+  /** Formulario con un control por campo. */
+  form = new FormGroup<Record<string, FormControl<unknown>>>({});
+  /** Mapa propiedad-valor (nodos keyValue). */
+  kvValue: Record<string, unknown> = {};
+  kvKeyLabel = 'Propiedad';
+  kvValueLabel = 'Valor';
+  /** Propiedades ya conocidas del mapa (las `properties` del esquema). */
+  kvKnown: KnownKey[] = [];
 
   /**
    * Secciones abiertas o cerradas por el usuario, compartidas entre nodos del
@@ -83,16 +81,12 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
    * plegada al pasar a otra columna.
    */
   private static readonly groupState = new Map<string, boolean>();
+  /** Nombre del tipo de nodo, para recordar el estado de sus secciones. */
   private groupScope = '';
   /** Propiedades objeto/array que están dentro de alguna sección (no salen en "Secciones"). */
   private groupedChildKeys = new Set<string>();
-  form = new FormGroup<Record<string, FormControl<unknown>>>({});
-  kvValue: Record<string, unknown> = {};
-  kvKeyLabel = 'Propiedad';
-  kvValueLabel = 'Valor';
-  kvKnown: KnownKey[] = [];
+  /** Idiomas de i18n por ruta, para no recalcularlos en cada pintado. */
   private readonly langCache = new Map<string, I18nLanguage[]>();
-
   private sub?: Subscription;
 
   constructor(private readonly store: WidgetConfigStore) {}

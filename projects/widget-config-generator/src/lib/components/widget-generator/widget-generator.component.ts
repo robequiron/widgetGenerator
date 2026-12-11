@@ -20,7 +20,7 @@ import { JsonSchema } from '../../models/schema.model';
 import { AddRequest, ConfigTreeNode } from '../../models/tree.model';
 import { SchemaValidationService } from '../../services/schema-validation.service';
 import { WidgetLayout, WidgetPreviewContext } from '../../models/preview.model';
-import { WidgetConfigStore } from '../../services/widget-config.store';
+import { WidgetConfigStore } from '../../utils/widget-config.store';
 
 /**
  * Generador completo: barra superior, árbol (izquierda), JSON (centro) y edición (derecha).
@@ -38,6 +38,20 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   /** JSON de partida (p. ej. una configuración existente). Si no se pasa, se crea con los valores por defecto. */
   @Input() initialConfig?: unknown;
   @Input() title = 'Generador de widgets';
+  /**
+   * Clave de localStorage donde se guarda la configuración en cada cambio.
+   * Al abrir el generador se recupera de ahí (salvo que se pase initialConfig).
+   * Sin clave no se guarda nada.
+   */
+  @Input() storageKey?: string;
+
+  @Output() readonly configChange = new EventEmitter<unknown>();
+  @Output() readonly issuesChange = new EventEmitter<ValidationIssue[]>();
+  /**
+   * Se emite al pulsar el botón de un campo FHIRPath. Si nadie se suscribe,
+   * el botón aparece desactivado. Para guardar una expresión: request.apply(nueva).
+   */
+  @Output() readonly fhirPathEvaluate = new EventEmitter<FhirPathEvaluateRequest>();
 
   /**
    * Plantilla de la vista previa del widget (panel central, arriba). La aporta la
@@ -57,27 +71,11 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
 
   /** Datos que recibe la plantilla de vista previa; se renuevan con cada cambio. */
   previewContext: WidgetPreviewContext = { $implicit: undefined, config: undefined, valid: true, issues: [] };
-  /**
-   * Clave de localStorage donde se guarda la configuración en cada cambio.
-   * Al abrir el generador se recupera de ahí (salvo que se pase initialConfig).
-   * Sin clave no se guarda nada.
-   */
-  @Input() storageKey?: string;
-
-  @Output() readonly configChange = new EventEmitter<unknown>();
-  @Output() readonly issuesChange = new EventEmitter<ValidationIssue[]>();
-  /**
-   * Se emite al pulsar el botón de un campo FHIRPath. Si nadie se suscribe,
-   * el botón aparece desactivado. Para guardar una expresión: request.apply(nueva).
-   */
-  @Output() readonly fhirPathEvaluate = new EventEmitter<FhirPathEvaluateRequest>();
-
-  get fhirPathEvaluatorEnabled(): boolean {
-    return this.fhirPathEvaluate.observed;
-  }
-
+  /** Árbol de la izquierda. */
   tree: ConfigTreeNode[] = [];
+  /** Nodo seleccionado, el que se edita a la derecha. */
   selectedNode: ConfigTreeNode | null = null;
+  /** Errores de validación del JSON. */
   issues: ValidationIssue[] = [];
   /** JSON de salida (sin las propiedades prohibidas por reglas if/then): visor, copiar, guardar. */
   config: unknown;
@@ -89,8 +87,8 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   /** Si al abrir se recuperó una configuración guardada. */
   restored = false;
 
+  /** Nodos del árbol por clave ("#/config/columns/0"). */
   private index = new Map<string, ConfigTreeNode>();
-
   private selectedKey: string | null = ROOT_KEY;
   private readonly expandedKeys = new Set<string>([ROOT_KEY]);
   private firstBuild = true;
@@ -98,6 +96,11 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   private saveSub?: Subscription;
 
   constructor(readonly store: WidgetConfigStore, private readonly validation: SchemaValidationService) {}
+
+  /** El botón FHIRPath del formulario solo se activa si alguien escucha (fhirPathEvaluate). */
+  get fhirPathEvaluatorEnabled(): boolean {
+    return this.fhirPathEvaluate.observed;
+  }
 
   get json(): string {
     return JSON.stringify(this.config, null, 2);

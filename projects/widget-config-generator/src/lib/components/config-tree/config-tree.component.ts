@@ -3,7 +3,7 @@ import { MenuItem } from 'primeng/api';
 import { Menu } from 'primeng/menu';
 import { addButtonLabel, deprecationOf } from '../../core/schema-utils';
 import { AddRequest, ConfigTreeNode } from '../../models/tree.model';
-import { WidgetConfigStore } from '../../services/widget-config.store';
+import { WidgetConfigStore } from '../../utils/widget-config.store';
 
 /** Panel izquierdo: árbol de la configuración con "+" en los arrays y papelera en sus elementos. */
 @Component({
