@@ -1,28 +1,28 @@
-import { HttpClient } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { HttpClient } from "@angular/common/http";
+import { Component } from "@angular/core";
 import {
   FhirPathEvaluateRequest,
   JsonSchema,
   SchemaLoaderService,
-  ValidationIssue
-} from '@robequiron/widget-config-generator';
+  ValidationIssue,
+} from "@robequiron/widget-config-generator";
 
 /**
  * El esquema se lee en tiempo de ejecución desde assets/schemas/: widget.schema.json
  * y los ficheros a los que referencia. Al editar cualquiera y guardar, ng serve recarga
  * el navegador con el esquema nuevo (sin recompilar).
  */
-const SCHEMA_URL = 'assets/schemas/widget.schema.json';
+const SCHEMA_URL = "assets/schemas/widget.schema.json";
 
 /** Recurso de ejemplo para el evaluador FHIRPath. */
-const SAMPLE_RESOURCE_URL = 'assets/fhir/patient-example.json';
+const SAMPLE_RESOURCE_URL = "assets/fhir/patient-example.json";
 /** El último recurso usado en el evaluador se recuerda en este navegador. */
-const RESOURCE_STORAGE_KEY = 'widget-generator.fhirpath-resource';
+const RESOURCE_STORAGE_KEY = "widget-generator.fhirpath-resource";
 /** Las variables de entorno del evaluador también se recuerdan en este navegador. */
-const ENVIRONMENT_STORAGE_KEY = 'widget-generator.fhirpath-environment';
+const ENVIRONMENT_STORAGE_KEY = "widget-generator.fhirpath-environment";
 
 @Component({
-  selector: 'app-root',
+  selector: "app-root",
   template: `
     <wg-widget-generator
       *ngIf="schema; else loadingTpl"
@@ -30,7 +30,8 @@ const ENVIRONMENT_STORAGE_KEY = 'widget-generator.fhirpath-environment';
       storageKey="widget-generator.config"
       (configChange)="onConfigChange($event)"
       (issuesChange)="issues = $event"
-      (fhirPathEvaluate)="openEvaluator($event)">
+      (fhirPathEvaluate)="openEvaluator($event)"
+    >
       <!--
         Vista previa del widget (panel central, arriba). Cuando esté disponible el
         integrador, descomenta esta plantilla y añade su módulo a AppModule:
@@ -38,6 +39,10 @@ const ENVIRONMENT_STORAGE_KEY = 'widget-generator.fhirpath-environment';
         <ng-template #widgetPreview let-config let-valid="valid">
           <app-integrador [config]="config"></app-integrador>
         </ng-template>
+
+        <ng-container *ngFor="let c of [config]">
+          <app-integrador [config]="c"></app-integrador>    
+        </ng-container>
 
         let-config → configuración actual; se actualiza con cada cambio del formulario.
         let-valid  → false si la configuración tiene errores (p. ej. para no pintarla).
@@ -53,7 +58,8 @@ const ENVIRONMENT_STORAGE_KEY = 'widget-generator.fhirpath-environment';
       [dismissableMask]="true"
       [maximizable]="true"
       [style]="{ width: '80vw' }"
-      [breakpoints]="{ '960px': '96vw' }">
+      [breakpoints]="{ '960px': '96vw' }"
+    >
       <fpe-evaluator
         *ngIf="evaluatorRequest"
         [expression]="evaluatorRequest.expression"
@@ -62,15 +68,16 @@ const ENVIRONMENT_STORAGE_KEY = 'widget-generator.fhirpath-environment';
         (resourceChange)="saveResource($event)"
         (environmentChange)="saveEnvironment($event)"
         (apply)="useExpression($event)"
-        (cancel)="closeEvaluator()"></fpe-evaluator>
+        (cancel)="closeEvaluator()"
+      ></fpe-evaluator>
     </p-dialog>
 
     <ng-template #loadingTpl>
       <p class="app-message" [class.app-message--error]="error">
-        {{ error ?? 'Cargando esquema…' }}
+        {{ error ?? "Cargando esquema…" }}
       </p>
     </ng-template>
-  `
+  `,
 })
 export class AppComponent {
   schema?: JsonSchema;
@@ -88,14 +95,20 @@ export class AppComponent {
   /** Último recurso escrito en el evaluador (se usa la próxima vez que se abra). */
   private lastResource: unknown = null;
 
-  constructor(loader: SchemaLoaderService, private readonly http: HttpClient) {
+  constructor(
+    loader: SchemaLoaderService,
+    private readonly http: HttpClient,
+  ) {
     this.lastResource = this.loadSavedResource();
     // Carga el esquema principal y todos los ficheros a los que referencia
     // ("columns.schema.json#/..."), y los une en uno solo.
     loader
       .load(SCHEMA_URL)
-      .then(schema => (this.schema = schema))
-      .catch(err => (this.error = `Error en el esquema: ${err.message ?? err}. ¿Son JSON válidos?`));
+      .then((schema) => (this.schema = schema))
+      .catch(
+        (err) =>
+          (this.error = `Error en el esquema: ${err.message ?? err}. ¿Son JSON válidos?`),
+      );
   }
 
   onConfigChange(config: unknown): void {
@@ -106,7 +119,11 @@ export class AppComponent {
     this.resource = this.lastResource;
     this.evaluatorRequest = request;
     if (this.resource == null) {
-      this.http.get(SAMPLE_RESOURCE_URL).subscribe(resource => (this.resource = this.lastResource = resource));
+      this.http
+        .get(SAMPLE_RESOURCE_URL)
+        .subscribe(
+          (resource) => (this.resource = this.lastResource = resource),
+        );
     }
   }
 
@@ -133,7 +150,10 @@ export class AppComponent {
   saveEnvironment(environment: Record<string, unknown>): void {
     this.environment = environment;
     try {
-      localStorage.setItem(ENVIRONMENT_STORAGE_KEY, JSON.stringify(environment));
+      localStorage.setItem(
+        ENVIRONMENT_STORAGE_KEY,
+        JSON.stringify(environment),
+      );
     } catch {
       /* sin localStorage: no se recuerda */
     }
@@ -143,7 +163,9 @@ export class AppComponent {
     try {
       const raw = localStorage.getItem(ENVIRONMENT_STORAGE_KEY);
       const value = raw ? JSON.parse(raw) : null;
-      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      return value && typeof value === "object" && !Array.isArray(value)
+        ? value
+        : {};
     } catch {
       return {};
     }
