@@ -10,7 +10,7 @@ Requiere **Node 16.14+ o 18.10+** (Angular 15 no admite Node 20 ni posteriores).
 
 ```bash
 npm install
-npm start            # http://localhost:4200
+npm start            # http://localhost:4201
 ```
 
 Otros comandos:
