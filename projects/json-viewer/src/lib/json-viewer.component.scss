@@ -75,6 +75,7 @@
     color: inherit;
   }
 
+  &__mark--current,
   &__line--current &__mark {
     background: var(--jv-match-current);
     color: #fff;
@@ -289,7 +290,49 @@
     }
   }
 
+  // Capa de colores (detrás) + área de texto (encima, letra transparente)
+  &__stack {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__highlight {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    overflow: hidden;
+    font-family: var(--jv-font);
+    font-size: 0.8rem;
+    line-height: 1.55;
+    tab-size: 2;
+    white-space: pre;
+    pointer-events: none;
+
+    // Nada que cambie el ancho de las letras: el texto tiene que coincidir con el del área
+    .jv__mark {
+      padding: 0;
+      border-radius: 0;
+    }
+
+    .jv__null {
+      font-style: normal;
+    }
+  }
+
   &__area {
+    position: relative;
+    color: transparent;
+    caret-color: var(--jv-caret, var(--text-color, #495057));
+
+    &::selection {
+      background: var(--jv-selected);
+      color: transparent;
+    }
+
     box-sizing: border-box;
     flex: 1;
     min-width: 0;
@@ -298,7 +341,6 @@
     border: 0;
     border-radius: 0;
     background: transparent;
-    color: inherit;
     font-family: var(--jv-font);
     font-size: 0.8rem;
     line-height: 1.55;

@@ -13,12 +13,13 @@ import { JV_I18N, JV_TEXTS, jvFormat, jvPlural } from "./json-viewer.i18n";
 import { JvCopyEvent } from "./models/copy.model";
 import { JvTextError } from "./models/json-check.model";
 import { JvNode } from "./models/node.model";
-import { JvMatch } from "./models/search.model";
+import { JvHighlightSegment, JvMatch } from "./models/search.model";
 import { JvTexts } from "./models/texts.model";
 import {
   buildNode,
   duplicateKeysIssue,
   JV_ROOT_KEY,
+  highlightJson,
   jsonSyntaxIssue,
   readablePath,
   splitMatches,
@@ -95,6 +96,10 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   current = -1;
   /** Nodo y tipo recién copiados, para el aviso "Copiado". */
   copiedKey: string | null = null;
+  /** Trozos coloreados del texto en edición, pintados detrás del área de texto. */
+  draftSegments: JvHighlightSegment[] = [];
+  /** Coincidencias de la búsqueda en el texto en edición. */
+  editMatchCount = 0;
 
   /** Bloques que el usuario ha abierto o cerrado a mano. */
   private readonly overrides = new Map<string, boolean>();
@@ -110,6 +115,8 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   private scrollPending = false;
   /** Puntero del resultado de búsqueda al que desplazarse tras pintar. */
   private scrollTo: string | null = null;
+  /** Hay que desplazarse a la coincidencia actual del texto en edición tras pintar. */
+  private scrollToEditMatch = false;
   private copiedTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
@@ -148,6 +155,10 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   }
 
   ngAfterViewChecked(): void {
+    if (this.scrollToEditMatch) {
+      this.scrollToEditMatch = false;
+      this.revealEditMatch();
+    }
     let pointer: string | null = null;
     if (this.scrollTo) {
       pointer = this.scrollTo;
@@ -168,14 +179,31 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   /** Busca un texto en las claves y en los valores (sin distinguir mayúsculas). */
   search(query: string): void {
     this.query = query;
-    this.runSearch(true);
+    if (this.editing) {
+      this.current = 0;
+      this.refreshHighlight();
+      this.scrollToEditMatch = this.current >= 0;
+    } else {
+      this.runSearch(true);
+    }
+  }
+
+  /** Número de coincidencias: en el árbol (lectura) o en el texto (edición). */
+  get matchCount(): number {
+    return this.editing ? this.editMatchCount : this.matches.length;
   }
 
   /** Pasa al resultado siguiente (o al anterior con -1), dando la vuelta al final. */
   goToMatch(step: 1 | -1): void {
-    if (!this.matches.length) return;
-    this.current = (this.current + step + this.matches.length) % this.matches.length;
-    this.scrollTo = this.matches[this.current].node.pointer;
+    const count = this.matchCount;
+    if (!count) return;
+    this.current = (this.current + step + count) % count;
+    if (this.editing) {
+      this.refreshHighlight();
+      this.scrollToEditMatch = true;
+    } else {
+      this.scrollTo = this.matches[this.current].node.pointer;
+    }
   }
 
   /** Enter: siguiente; Mayús + Enter: anterior; Esc: borra la búsqueda. */
@@ -200,8 +228,8 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   /** "2 de 5", "Sin coincidencias" o nada si no se busca. */
   get matchStatus(): string {
     if (!this.query) return "";
-    if (!this.matches.length) return this.t.noMatches;
-    return jvFormat(this.t.matchCount, { current: this.current + 1, count: this.matches.length });
+    if (!this.matchCount) return this.t.noMatches;
+    return jvFormat(this.t.matchCount, { current: this.current + 1, count: this.matchCount });
   }
 
   trackPart(index: number): number {
@@ -240,6 +268,39 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
     if (jumpToFirst && this.current >= 0) {
       this.scrollTo = this.matches[0].node.pointer;
     }
+  }
+
+  /** Vuelve a colorear el texto en edición y a contar sus coincidencias. */
+  private refreshHighlight(): void {
+    let result = highlightJson(this.draft, this.query, this.current);
+    const lastIndex = result.matchCount - 1;
+    if (this.current > lastIndex) {
+      this.current = lastIndex;
+      result = highlightJson(this.draft, this.query, this.current);
+    }
+    if (this.current < 0 && result.matchCount) {
+      this.current = 0;
+      result = highlightJson(this.draft, this.query, this.current);
+    }
+    this.draftSegments = result.segments;
+    this.editMatchCount = result.matchCount;
+  }
+
+  /** Desplaza hasta la coincidencia actual del texto en edición. */
+  private revealEditMatch(): void {
+    const host = this.host.nativeElement;
+    const mark = host.querySelector<HTMLElement>(".jv-edit__highlight .jv__mark--current");
+    const highlight = host.querySelector<HTMLElement>(".jv-edit__highlight");
+    const area = host.querySelector<HTMLTextAreaElement>(".jv-edit__area");
+    if (!mark || !highlight || !area) return;
+    // Horizontal: dentro del área de texto; vertical: en el contenedor con scroll de la página
+    const markLeft = mark.offsetLeft;
+    if (markLeft < area.scrollLeft || markLeft + mark.offsetWidth > area.scrollLeft + area.clientWidth) {
+      area.scrollLeft = Math.max(0, markLeft - area.clientWidth / 3);
+    }
+    this.syncHighlightScroll(area, highlight);
+    mark.scrollIntoView({ block: "nearest", inline: "nearest" });
+    this.syncHighlightScroll(area, highlight);
   }
 
   private revealAncestors(pointer: string): void {
@@ -305,12 +366,15 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
     this.draft = JSON.stringify(this.value ?? null, null, 2);
     this.draftIssue = null;
     this.setEditing(true);
+    this.current = 0;
+    this.refreshHighlight();
   }
 
   /** Sale del modo edición sin aplicar los cambios. */
   cancelEdit(): void {
     this.draftIssue = null;
     this.setEditing(false);
+    if (this.query) this.runSearch(false);
   }
 
   /** Emite el JSON editado si es válido y vuelve al modo lectura. Devuelve si se aplicó. */
@@ -325,6 +389,13 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   onDraftInput(text: string): void {
     this.draft = text;
     this.draftIssue = this.checkDraft(text);
+    this.refreshHighlight();
+  }
+
+  /** El texto coloreado se mueve con el área de texto al desplazarla. */
+  syncHighlightScroll(area: HTMLTextAreaElement, highlight: HTMLElement): void {
+    highlight.scrollTop = area.scrollTop;
+    highlight.scrollLeft = area.scrollLeft;
   }
 
   /** Atajos: Cmd/Ctrl + Enter aplica, Esc cancela y Tab inserta 2 espacios. */

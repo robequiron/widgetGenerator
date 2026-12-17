@@ -1,18 +1,24 @@
 <!-- Modo edición: el JSON como texto -->
 <div class="jv-edit" *ngIf="editing; else viewTpl">
+  <ng-container *ngIf="searchable"><ng-container *ngTemplateOutlet="searchTpl"></ng-container></ng-container>
   <div class="jv-edit__editor" [class.jv-edit__editor--error]="draftError">
     <!-- Números de línea del texto (mismo tamaño de letra y alto de línea que el textarea) -->
     <div class="jv-edit__ln" *ngIf="showLineNumbers" aria-hidden="true">
       <span *ngFor="let n of draftLineNumbers" [class.jv-edit__ln--error]="n === draftErrorLine">{{ n }}</span>
     </div>
-    <textarea
-      class="jv-edit__area"
-      [value]="draft"
-      [rows]="draftRows"
-      spellcheck="false"
-      autocomplete="off"
-      (input)="onDraftInput($any($event.target).value)"
-      (keydown)="onDraftKeydown($event)"></textarea>
+    <!-- El texto coloreado va detrás; el área de texto, encima y con letra transparente -->
+    <div class="jv-edit__stack">
+      <pre class="jv-edit__highlight" #highlight aria-hidden="true"><ng-container *ngFor="let segment of draftSegments; trackBy: trackPart"><mark *ngIf="segment.match; else plainSegment" class="jv__mark" [class.jv__mark--current]="segment.current"><span [ngClass]="segment.cssClass">{{ segment.text }}</span></mark><ng-template #plainSegment><span [ngClass]="segment.cssClass">{{ segment.text }}</span></ng-template></ng-container></pre>
+      <textarea
+        class="jv-edit__area"
+        [value]="draft"
+        [rows]="draftRows"
+        spellcheck="false"
+        autocomplete="off"
+        (input)="onDraftInput($any($event.target).value)"
+        (scroll)="syncHighlightScroll($any($event.target), highlight)"
+        (keydown)="onDraftKeydown($event)"></textarea>
+    </div>
   </div>
   <div class="jv-edit__bar">
     <span class="jv-edit__status" [class.jv-edit__status--error]="draftError">
@@ -30,29 +36,7 @@
 
 <!-- Modo lectura -->
 <ng-template #viewTpl>
-  <!-- Buscador: Enter siguiente, Mayús + Enter anterior, Esc borra -->
-  <div class="jv-search" *ngIf="searchable && root" role="search">
-    <svg class="jv-search__icon" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" />
-    </svg>
-    <input
-      class="jv-search__input"
-      type="search"
-      [value]="query"
-      [placeholder]="t.search"
-      [attr.aria-label]="t.search"
-      spellcheck="false"
-      autocomplete="off"
-      (input)="search($any($event.target).value)"
-      (keydown)="onSearchKeydown($event)" />
-    <ng-container *ngIf="query">
-      <span class="jv-search__status" [class.jv-search__status--none]="!matches.length">{{ matchStatus }}</span>
-      <button type="button" class="jv-search__nav" [title]="t.previous" [attr.aria-label]="t.previous"
-        [disabled]="!matches.length" (click)="goToMatch(-1)">↑</button>
-      <button type="button" class="jv-search__nav" [title]="t.next" [attr.aria-label]="t.next"
-        [disabled]="!matches.length" (click)="goToMatch(1)">↓</button>
-    </ng-container>
-  </div>
+  <ng-container *ngIf="searchable && root"><ng-container *ngTemplateOutlet="searchTpl"></ng-container></ng-container>
 
   <div class="jv" [class.jv--no-ln]="!showLineNumbers" *ngIf="root; else emptyTpl">
     <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: root }"></ng-container>
@@ -149,4 +133,31 @@
 <!-- Icono de copiado correctamente -->
 <ng-template #okIcon>
   <svg viewBox="0 0 16 16" aria-hidden="true" class="jv__ok"><path d="M3 8.5 6.5 12 13 4.5" /></svg>
+</ng-template>
+
+<!-- Buscador (lectura y edición): Enter siguiente, Mayús + Enter anterior, Esc borra -->
+<ng-template #searchTpl>
+  <div class="jv-search" role="search">
+    <svg class="jv-search__icon" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" />
+    </svg>
+    <input
+      class="jv-search__input"
+      type="search"
+      [value]="query"
+      [placeholder]="t.search"
+      [attr.aria-label]="t.search"
+      spellcheck="false"
+      autocomplete="off"
+      (input)="search($any($event.target).value)"
+      (keydown)="onSearchKeydown($event)" />
+    <ng-container *ngIf="query">
+      <span class="jv-search__status" [class.jv-search__status--none]="!matchCount">{{ matchStatus }}</span>
+      <button type="button" class="jv-search__nav" [title]="t.previous" [attr.aria-label]="t.previous"
+        [disabled]="!matchCount" (click)="goToMatch(-1)">↑</button>
+      <button type="button" class="jv-search__nav" [title]="t.next" [attr.aria-label]="t.next"
+        [disabled]="!matchCount" (click)="goToMatch(1)">↓</button>
+    </ng-container>
+  </div>
+
 </ng-template>

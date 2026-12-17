@@ -12,3 +12,14 @@ export interface JvMatch {
   keyParts: JvTextPart[] | null;
   valueParts: JvTextPart[] | null;
 }
+
+/** Trozo del texto en edición con su color y, si coincide con la búsqueda, su marca. */
+export interface JvHighlightSegment {
+  text: string;
+  /** Clase de color: jv__key, jv__string, jv__number, jv__boolean, jv__null, jv__punct o vacía. */
+  cssClass: string;
+  /** Coincide con la búsqueda. */
+  match: boolean;
+  /** Es la coincidencia actual. */
+  current: boolean;
+}

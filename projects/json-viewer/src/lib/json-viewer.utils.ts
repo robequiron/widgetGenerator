@@ -1,7 +1,7 @@
 import { JV_TEXTS_ES, jvFormat } from './json-viewer.i18n';
 import { DuplicateKey, DuplicateKeyLevel, JvTextError } from './models/json-check.model';
 import { JvNode } from './models/node.model';
-import { JvTextPart } from './models/search.model';
+import { JvHighlightSegment, JvTextPart } from './models/search.model';
 import { JvTexts } from './models/texts.model';
 
 /**
@@ -260,4 +260,73 @@ export function splitMatches(text: string, query: string): JvTextPart[] {
   }
   if (from < text.length) parts.push({ text: text.slice(from), match: false });
   return parts;
+}
+
+/** Partes del texto JSON y su clase de color: clave, texto, número, booleano, null o puntuación. */
+const JSON_TOKEN = /("(?:\\.|[^"\\\n])*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false)\b|\b(null)\b|([{}[\],:])/g;
+
+/**
+ * Trozos coloreados de un texto JSON para pintarlos detrás del área de texto en modo edición,
+ * con las coincidencias de la búsqueda marcadas. La coincidencia número `currentMatch`
+ * (desde 0) va marcada como actual.
+ * Funciona también con JSON a medio escribir: lo que no reconoce queda sin color.
+ */
+export function highlightJson(text: string, query: string, currentMatch: number): { segments: JvHighlightSegment[]; matchCount: number } {
+  // Rangos de las coincidencias en el texto completo
+  const ranges: [number, number][] = [];
+  const needle = query.trim().toLowerCase();
+  if (needle) {
+    const haystack = text.toLowerCase();
+    for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + needle.length)) {
+      ranges.push([at, at + needle.length]);
+    }
+  }
+
+  // Trozos del texto con su clase de color
+  const pieces: { start: number; end: number; cssClass: string }[] = [];
+  let position = 0;
+  for (const token of text.matchAll(JSON_TOKEN)) {
+    const start = token.index ?? 0;
+    if (start > position) pieces.push({ start: position, end: start, cssClass: '' });
+    if (token[1] !== undefined) {
+      const stringEnd = start + token[1].length;
+      pieces.push({ start, end: stringEnd, cssClass: token[2] !== undefined ? 'jv__key' : 'jv__string' });
+      if (token[2] !== undefined) pieces.push({ start: stringEnd, end: start + token[0].length, cssClass: 'jv__punct' });
+    } else {
+      const cssClass = token[3] !== undefined ? 'jv__number' : token[4] !== undefined ? 'jv__boolean'
+        : token[5] !== undefined ? 'jv__null' : 'jv__punct';
+      pieces.push({ start, end: start + token[0].length, cssClass });
+    }
+    position = start + token[0].length;
+  }
+  if (position < text.length) pieces.push({ start: position, end: text.length, cssClass: '' });
+
+  // Cada trozo, partido por los límites de las coincidencias
+  const segments: JvHighlightSegment[] = [];
+  let rangeIndex = 0;
+  for (const piece of pieces) {
+    let cursor = piece.start;
+    while (cursor < piece.end) {
+      while (rangeIndex < ranges.length && ranges[rangeIndex][1] <= cursor) rangeIndex++;
+      const range = ranges[rangeIndex];
+      let segmentEnd = piece.end;
+      let isMatch = false;
+      if (range && range[0] <= cursor) {
+        isMatch = true;
+        segmentEnd = Math.min(piece.end, range[1]);
+      } else if (range && range[0] < piece.end) {
+        segmentEnd = range[0];
+      }
+      segments.push({
+        text: text.slice(cursor, segmentEnd),
+        cssClass: piece.cssClass,
+        match: isMatch,
+        current: isMatch && rangeIndex === currentMatch,
+      });
+      cursor = segmentEnd;
+    }
+  }
+  // Un salto final necesita un carácter detrás para ocupar su línea, igual que en el textarea
+  segments.push({ text: '\n ', cssClass: '', match: false, current: false });
+  return { segments, matchCount: ranges.length };
 }
