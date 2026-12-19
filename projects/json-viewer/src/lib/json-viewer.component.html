@@ -99,18 +99,26 @@
       </ng-container>
 
       <!-- Copiar valor / ruta: aparecen al pasar el ratón por la línea -->
-      <span class="jv__actions" *ngIf="copyable && (copyValue || copyPath)">
-        <button type="button" class="jv__copy" *ngIf="copyValue" (click)="copyNodeValue(node)"
+      <span class="jv__actions" *ngIf="(copyable && (copyValue || copyPath)) || limitedActions.length">
+        <button type="button" class="jv__copy" *ngIf="copyable && copyValue" (click)="copyNodeValue(node)"
           [title]="isCopied(node, 'value') ? t.copied : t.copyValue" [attr.aria-label]="t.copyValue">
           <svg *ngIf="!isCopied(node, 'value'); else okIcon" viewBox="0 0 16 16" aria-hidden="true">
             <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M3.5 10.5h-1v-8h8v1" />
           </svg>
         </button>
-        <button type="button" class="jv__copy" *ngIf="copyPath && node.depth > 0" (click)="copyNodePath(node)"
+        <button type="button" class="jv__copy" *ngIf="copyable && copyPath && node.depth > 0" (click)="copyNodePath(node)"
           [title]="isCopied(node, 'path') ? t.copied : t.copyPath" [attr.aria-label]="t.copyPath">
           <svg *ngIf="!isCopied(node, 'path'); else okIcon" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2.5 8h3.5M9 4.5 12.5 8 9 11.5" /><circle cx="2.5" cy="8" r="1" />
           </svg>
+        </button>
+        <!-- Acciones propias ([actions]) -->
+        <button type="button" class="jv__copy jv__action" *ngFor="let action of actionsFor(node); trackBy: trackAction"
+          [title]="action.title || action.text || action.name" [attr.aria-label]="action.title || action.text || action.name"
+          (click)="runLineAction(action, node, $event)">
+          <i *ngIf="action.icon" [class]="action.icon" aria-hidden="true"></i>
+          <span *ngIf="action.text" class="jv__action-text">{{ action.text }}</span>
+          <span *ngIf="!action.icon && !action.text" class="jv__action-text">{{ action.name }}</span>
         </button>
       </span>
     </div>

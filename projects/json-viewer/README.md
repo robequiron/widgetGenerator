@@ -60,6 +60,7 @@ Las claves usan el formato JSON Pointer con `#` delante: `#` es la raíz y
 | `copyable` | `boolean` | `true` | Botones de copiar en cada línea, al pasar el ratón (activa o quita los dos) |
 | `copyValue` | `boolean` | `true` | Botón «Copiar valor» |
 | `copyPath` | `boolean` | `true` | Botón «Copiar ruta» |
+| `actions` | `JvLineAction[]` | `[]` | Acciones propias en cada línea, al pasar el ratón (máximo 4) |
 | `lang` | `string` | — | Idioma de los textos incluidos: `es` o `en` |
 | `texts` | `Partial<JvTexts>` | — | Traducciones propias, completas o solo algunos textos |
 | `emptyText`, `keyTitle`, `applyText`, `cancelText` | `string` | del idioma | Cambian un texto concreto |
@@ -72,6 +73,7 @@ Las claves usan el formato JSON Pointer con `#` delante: `#` es la raíz y
 | `valueEdit` | `unknown` | Al aplicar un JSON editado y válido |
 | `editingChange` | `boolean` | Al entrar (`true`) o salir (`false`) del modo edición |
 | `copied` | `JvCopyEvent` | Tras copiar: `{ pointer, kind: 'value' \| 'path', text }` |
+| `lineAction` | `JvLineActionEvent` | Al pulsar una acción propia: `{ action, pointer, path, key, value }` |
 
 ### Métodos
 
@@ -98,6 +100,44 @@ Al pasar el ratón por una línea aparecen dos botones, que se activan por separ
 
 Funciona también sin HTTPS (usa un método alternativo si el navegador no deja usar el
 portapapeles).
+
+### Acciones propias
+
+Además de copiar, cada línea puede tener **hasta 4 acciones propias** (`JV_MAX_LINE_ACTIONS`),
+que aparecen al pasar el ratón, después de los botones de copiar. Si se pasan más, se usan las
+4 primeras y se avisa en la consola. El visor no hace nada con ellas: al pulsar una emite
+`lineAction` con la acción y los datos de la línea, y quien lo usa decide qué hacer.
+
+```ts
+import { JvLineAction, JvLineActionEvent } from '@robequiron/json-viewer';
+
+actions: JvLineAction[] = [
+  // Solo en los textos (valores): p. ej. abrir el fichero al que apunta "prop:x.json"
+  { name: 'openFile', icon: 'pi pi-external-link', title: 'Abrir fichero', kinds: ['primitive'] },
+  // En objetos y arrays: crear un fichero nuevo con ese bloque
+  { name: 'newFile', icon: 'pi pi-file-plus', title: 'Nuevo fichero con este bloque', kinds: ['object', 'array'] },
+];
+
+onLineAction(event: JvLineActionEvent): void {
+  // event = { action: { name: 'newFile', … }, pointer: '#/config/columns', path: 'config.columns',
+  //           key: 'columns', value: [ … ] }
+}
+```
+
+```html
+<jv-json-viewer [value]="json" [actions]="actions" (lineAction)="onLineAction($event)"></jv-json-viewer>
+```
+
+| Campo de `JvLineAction` | Qué hace |
+| --- | --- |
+| `name` | Identificador; llega en el evento para saber cuál se pulsó |
+| `icon` | Clases del icono de la librería que use la aplicación (p. ej. PrimeIcons: `pi pi-file`) |
+| `text` | Texto del botón, si no hay icono o además de él |
+| `title` | Ayuda al pasar el ratón (si falta, se usa `text` o `name`) |
+| `kinds` | Solo en esos tipos de línea: `object`, `array`, `primitive`. Sin indicar, en todas |
+| `showOnRoot` | `true` para mostrarla también en la primera línea (la raíz). Por defecto no |
+
+Las acciones se muestran aunque `[copyable]` esté a `false`.
 
 En modo edición: **Ctrl/⌘ + Enter** aplica, **Esc** cancela y **Tab** inserta dos espacios.
 No se puede aplicar un JSON con errores de sintaxis ni con claves repetidas; la línea

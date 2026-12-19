@@ -11,6 +11,7 @@ import {
 } from "@angular/core";
 import { JV_I18N, JV_TEXTS, jvFormat, jvPlural } from "./json-viewer.i18n";
 import { JvCopyEvent } from "./models/copy.model";
+import { JvLineAction, JvLineActionEvent } from "./models/line-action.model";
 import { JvTextError } from "./models/json-check.model";
 import { JvNode } from "./models/node.model";
 import { JvHighlightSegment, JvMatch } from "./models/search.model";
@@ -25,6 +26,9 @@ import {
   splitMatches,
   valueAtPointer,
 } from "./json-viewer.utils";
+
+/** Máximo de acciones propias por línea; las demás se ignoran con un aviso en la consola. */
+export const JV_MAX_LINE_ACTIONS = 4;
 
 @Component({
   selector: "jv-json-viewer",
@@ -63,6 +67,11 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   @Input() copyValue = true;
   /** Botón "Copiar ruta" (solo si copyable está activo). */
   @Input() copyPath = true;
+  /**
+   * Acciones propias en cada línea, al pasar el ratón, después de los botones de copiar.
+   * Como máximo JV_MAX_LINE_ACTIONS (4); al pulsar una se emite `lineAction`.
+   */
+  @Input() actions: JvLineAction[] = [];
   // ---- Edición (opcional) ----
   /** Permite pasar a modo edición (por defecto el visor es de solo lectura). */
   @Input() editable = false;
@@ -79,6 +88,8 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   @Output() readonly keySelect = new EventEmitter<string>();
   /** Tras copiar un valor o una ruta al portapapeles. */
   @Output() readonly copied = new EventEmitter<JvCopyEvent>();
+  /** Al pulsar una acción propia de [actions], con la acción, la ruta, la clave y el valor del nodo. */
+  @Output() readonly lineAction = new EventEmitter<JvLineActionEvent>();
 
   /** Textos en uso: los del idioma, con los cambios de [texts] encima. */
   t: JvTexts;
@@ -96,6 +107,8 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   current = -1;
   /** Nodo y tipo recién copiados, para el aviso "Copiado". */
   copiedKey: string | null = null;
+  /** [actions] recortadas al máximo permitido. */
+  limitedActions: JvLineAction[] = [];
   /** Trozos coloreados del texto en edición, pintados detrás del área de texto. */
   draftSegments: JvHighlightSegment[] = [];
   /** Coincidencias de la búsqueda en el texto en edición. */
@@ -132,6 +145,17 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes["actions"]) {
+      const actions = this.actions ?? [];
+      if (actions.length > JV_MAX_LINE_ACTIONS) {
+        console.warn(
+          `[json-viewer] Se han configurado ${actions.length} acciones y el máximo es ${JV_MAX_LINE_ACTIONS}. ` +
+            `Solo se muestran las ${JV_MAX_LINE_ACTIONS} primeras.`,
+          actions,
+        );
+      }
+      this.limitedActions = actions.slice(0, JV_MAX_LINE_ACTIONS);
+    }
     if (changes["lang"] || changes["texts"]) {
       const base = (this.lang && JV_I18N[this.lang]) || this.defaultTexts;
       this.t = { ...base, ...(this.texts ?? {}) };
@@ -309,6 +333,31 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
       current = current.slice(0, current.lastIndexOf("/")) || JV_ROOT_KEY;
       this.revealed.add(current);
     }
+  }
+
+  // ---- Acciones propias ----
+
+  /** Acciones de [actions] que se muestran en esa línea (respeta el máximo, `kinds` y `showOnRoot`). */
+  actionsFor(node: JvNode): JvLineAction[] {
+    return this.limitedActions.filter(
+      (action) => (action.showOnRoot || node.depth > 0) && (!action.kinds || action.kinds.includes(node.kind)),
+    );
+  }
+
+  /** Pulsación de una acción propia: emite `lineAction` con los datos del nodo. */
+  runLineAction(action: JvLineAction, node: JvNode, event: MouseEvent): void {
+    event.stopPropagation();
+    this.lineAction.emit({
+      action,
+      pointer: node.pointer,
+      path: readablePath(this.value, node.pointer),
+      key: node.name,
+      value: valueAtPointer(this.value, node.pointer),
+    });
+  }
+
+  trackAction(_index: number, action: JvLineAction): string {
+    return action.name;
   }
 
   // ---- Copiar ----
