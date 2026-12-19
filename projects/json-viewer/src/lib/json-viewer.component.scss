@@ -10,6 +10,10 @@
   --jv-primary: var(--jv-color-primary, var(--primary-color, #3b82f6));
   --jv-hover: var(--jv-color-hover, var(--surface-hover, rgba(0, 0, 0, 0.04)));
   --jv-selected: var(--jv-color-selected, var(--highlight-bg, rgba(59, 130, 246, 0.1)));
+  // Texto seleccionado en el modo edición. Siempre semitransparente: la letra del área de texto es
+  // transparente y los colores se ven en la capa de detrás; un fondo opaco (como --highlight-bg de algunos
+  // temas de PrimeNG) taparía el texto seleccionado.
+  --jv-text-selection: var(--jv-color-text-selection, rgba(59, 130, 246, 0.25));
   --jv-error: var(--jv-color-error, var(--red-500, #ef4444));
   --jv-border: var(--jv-color-border, var(--surface-border, #dee2e6));
   --jv-badge-bg: var(--jv-color-badge, var(--surface-ground, #f8f9fa));
@@ -346,7 +350,7 @@
     caret-color: var(--jv-caret, var(--text-color, #495057));
 
     &::selection {
-      background: var(--jv-selected);
+      background: var(--jv-text-selection);
       color: transparent;
     }
 

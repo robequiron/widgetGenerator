@@ -278,6 +278,7 @@ PrimeNG si existen (`--primary-color`, `--surface-border`…).
 | `--jv-color-muted` | Números de línea, resúmenes, puntuación |
 | `--jv-color-primary` | Selección y foco |
 | `--jv-color-selected`, `--jv-color-hover` | Fondo del bloque seleccionado y al pasar el ratón |
+| `--jv-color-text-selection` | Fondo del texto seleccionado en el modo edición. Tiene que ser semitransparente (por defecto `rgba(59, 130, 246, 0.25)`): uno opaco tapa el texto |
 | `--jv-color-error` | Errores |
 | `--jv-color-match`, `--jv-color-match-current` | Resaltado de la búsqueda y del resultado actual |
 | `--jv-color-border`, `--jv-color-badge`, `--jv-color-gutter` | Bordes, resúmenes plegados, fondo |
