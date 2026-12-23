@@ -51,6 +51,7 @@
   <div
     class="jv__block"
     [class.jv__block--selected]="isSelected(node)"
+    [class.jv__block--region]="regionOf(node)"
     [attr.data-pointer]="node.pointer">
     <!-- Línea de apertura (o la línea completa si es primitivo / está plegado / está vacío) -->
     <div
@@ -97,6 +98,13 @@
           </ng-container>
         </ng-container>
       </ng-container>
+
+      <!-- Etiqueta del tramo ([regions]): de dónde viene este bloque; al pulsarla, regionSelect -->
+      <button type="button" class="jv__region" *ngIf="regionOf(node) as region" [title]="region.title || region.label"
+        (click)="selectRegion(region, $event)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v4h-9.5v-9.5h4" /></svg>
+        <span>{{ region.label }}</span>
+      </button>
 
       <!-- Copiar valor / ruta: aparecen al pasar el ratón por la línea -->
       <span class="jv__actions" *ngIf="(copyable && (copyValue || copyPath)) || limitedActions.length">

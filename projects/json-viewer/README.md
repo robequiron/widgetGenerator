@@ -142,6 +142,36 @@ onLineAction(event: JvLineActionEvent): void {
 
 Las acciones se muestran aunque `[copyable]` esté a `false`.
 
+## Tramos señalados (`regions`)
+
+`[regions]` marca bloques del JSON con un **fondo gris** (y una raya a la izquierda) y pone en su primera línea una **etiqueta** que se puede pulsar. Sirve, por ejemplo, para indicar que un bloque viene de otro fichero. Los tramos se pueden anidar: el fondo se suma y se ve más oscuro. Al pulsar la etiqueta se emite `regionSelect` con el tramo.
+
+```ts
+import { JvRegion } from '@robequiron/json-viewer';
+
+json = { defaultAction: true, actions: [{ label: 'ver' }] };
+regions: JvRegion[] = [
+  { pointer: '#/actions', label: 'widget.actions.json', title: 'Viene de widget.actions.json', data: 'id-del-nodo' },
+];
+
+onRegionSelect(region: JvRegion): void {
+  // region.data → 'id-del-nodo': abrir ese fichero
+}
+```
+
+```html
+<jv-json-viewer [value]="json" [regions]="regions" (regionSelect)="onRegionSelect($event)"></jv-json-viewer>
+```
+
+| Campo de `JvRegion` | Qué hace |
+| --- | --- |
+| `pointer` | Puntero del bloque (`#/actions`, `#/columns/0`) |
+| `label` | Texto de la etiqueta |
+| `title` | Ayuda al pasar el ratón |
+| `data` | Dato libre que vuelve en `regionSelect` |
+
+Colores: `--jv-color-region` (fondo) y `--jv-color-region-border` (raya y borde de la etiqueta).
+
 En modo edición: **Ctrl/⌘ + Enter** aplica, **Esc** cancela y **Tab** inserta dos espacios.
 No se puede aplicar un JSON con errores de sintaxis ni con claves repetidas; la línea
 del error se marca en rojo.

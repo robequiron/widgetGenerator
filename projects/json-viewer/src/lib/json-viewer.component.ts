@@ -12,6 +12,7 @@ import {
 import { JV_I18N, JV_TEXTS, jvFormat, jvPlural } from "./json-viewer.i18n";
 import { JvCopyEvent } from "./models/copy.model";
 import { JvLineAction, JvLineActionEvent } from "./models/line-action.model";
+import { JvRegion } from "./models/region.model";
 import { JvTextError } from "./models/json-check.model";
 import { JvNode } from "./models/node.model";
 import { JvHighlightSegment, JvMatch } from "./models/search.model";
@@ -74,6 +75,11 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   @Input() actions: JvLineAction[] = [];
   // ---- Edición (opcional) ----
   /** Permite pasar a modo edición (por defecto el visor es de solo lectura). */
+  /**
+   * Tramos que se señalan con fondo gris y una etiqueta en su primera línea (p. ej. lo que viene de otro
+   * fichero). Al pulsar la etiqueta se emite `regionSelect`. Se pueden anidar: el fondo se oscurece.
+   */
+  @Input() regions: JvRegion[] = [];
   @Input() editable = false;
   /** Texto del botón Aplicar (por defecto, el del idioma). */
   @Input() applyText?: string;
@@ -90,6 +96,8 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   @Output() readonly copied = new EventEmitter<JvCopyEvent>();
   /** Al pulsar una acción propia de [actions], con la acción, la ruta, la clave y el valor del nodo. */
   @Output() readonly lineAction = new EventEmitter<JvLineActionEvent>();
+  /** Se ha pulsado la etiqueta de un tramo de [regions]. */
+  @Output() readonly regionSelect = new EventEmitter<JvRegion>();
 
   /** Textos en uso: los del idioma, con los cambios de [texts] encima. */
   t: JvTexts;
@@ -109,6 +117,8 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
   copiedKey: string | null = null;
   /** [actions] recortadas al máximo permitido. */
   limitedActions: JvLineAction[] = [];
+  /** [regions] por puntero, para buscarlos al pintar cada línea. */
+  regionByPointer = new Map<string, JvRegion>();
   /** Trozos coloreados del texto en edición, pintados detrás del área de texto. */
   draftSegments: JvHighlightSegment[] = [];
   /** Coincidencias de la búsqueda en el texto en edición. */
@@ -155,6 +165,9 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
         );
       }
       this.limitedActions = actions.slice(0, JV_MAX_LINE_ACTIONS);
+    }
+    if (changes["regions"]) {
+      this.regionByPointer = new Map((this.regions ?? []).map((region) => [region.pointer, region]));
     }
     if (changes["lang"] || changes["texts"]) {
       const base = (this.lang && JV_I18N[this.lang]) || this.defaultTexts;
@@ -333,6 +346,19 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
       current = current.slice(0, current.lastIndexOf("/")) || JV_ROOT_KEY;
       this.revealed.add(current);
     }
+  }
+
+  // ---- Tramos ([regions]) ----
+
+  /** Tramo de [regions] que empieza en ese nodo, o undefined. */
+  regionOf(node: JvNode): JvRegion | undefined {
+    return this.regionByPointer.get(node.pointer);
+  }
+
+  /** Pulsación de la etiqueta de un tramo. */
+  selectRegion(region: JvRegion, event: MouseEvent): void {
+    event.stopPropagation();
+    this.regionSelect.emit(region);
   }
 
   // ---- Acciones propias ----
