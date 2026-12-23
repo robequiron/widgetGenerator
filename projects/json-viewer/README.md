@@ -116,6 +116,8 @@ actions: JvLineAction[] = [
   { name: 'openFile', icon: 'pi pi-external-link', title: 'Abrir fichero', kinds: ['primitive'] },
   // En objetos y arrays: crear un fichero nuevo con ese bloque
   { name: 'newFile', icon: 'pi pi-file-plus', title: 'Nuevo fichero con este bloque', kinds: ['object', 'array'] },
+  // Solo en la propiedad "visible": cambiar su valor a true/false
+  { name: 'toggleBoolean', icon: 'pi pi-eye', title: 'Cambiar a true/false', kinds: ['primitive'], keys: ['visible'] },
 ];
 
 onLineAction(event: JvLineActionEvent): void {
@@ -135,6 +137,7 @@ onLineAction(event: JvLineActionEvent): void {
 | `text` | Texto del botón, si no hay icono o además de él |
 | `title` | Ayuda al pasar el ratón (si falta, se usa `text` o `name`) |
 | `kinds` | Solo en esos tipos de línea: `object`, `array`, `primitive`. Sin indicar, en todas |
+| `keys` | Solo en las propiedades con esos nombres (distingue mayúsculas). Sin indicar, en todas. Ej.: `['visible']` |
 | `showOnRoot` | `true` para mostrarla también en la primera línea (la raíz). Por defecto no |
 
 Las acciones se muestran aunque `[copyable]` esté a `false`.

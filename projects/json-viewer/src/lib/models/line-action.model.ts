@@ -15,6 +15,11 @@ export interface JvLineAction {
   title?: string;
   /** Solo en estos tipos de línea: `object`, `array` o `primitive`. Sin indicar, en todas. */
   kinds?: JvKind[];
+  /**
+   * Solo en las propiedades con estos nombres (distingue mayúsculas). Sin indicar, en todas.
+   * Ej.: `['visible']` para una acción que cambia el valor de `"visible"`.
+   */
+  keys?: string[];
   /** Si es true, también en la línea raíz (la primera). Por defecto no. */
   showOnRoot?: boolean;
 }

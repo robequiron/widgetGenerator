@@ -337,10 +337,13 @@ export class JsonViewerComponent implements OnChanges, AfterViewChecked {
 
   // ---- Acciones propias ----
 
-  /** Acciones de [actions] que se muestran en esa línea (respeta el máximo, `kinds` y `showOnRoot`). */
+  /** Acciones de [actions] que se muestran en esa línea (respeta el máximo, `kinds`, `keys` y `showOnRoot`). */
   actionsFor(node: JvNode): JvLineAction[] {
     return this.limitedActions.filter(
-      (action) => (action.showOnRoot || node.depth > 0) && (!action.kinds || action.kinds.includes(node.kind)),
+      (action) =>
+        (action.showOnRoot || node.depth > 0) &&
+        (!action.kinds || action.kinds.includes(node.kind)) &&
+        (!action.keys || (node.name !== null && action.keys.includes(node.name))),
     );
   }
 
