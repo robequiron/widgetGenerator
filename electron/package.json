@@ -1,7 +1,7 @@
 {
   "name": "widget-generator-desktop",
   "productName": "Widget Generator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Generador visual de la configuración JSON de los widgets",
   "author": "robequiron",
   "private": true,
