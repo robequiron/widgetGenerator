@@ -90,6 +90,8 @@ projects/
 
 Validaciones que pasan al formulario: `required`, `minLength`, `maxLength`, `minimum`, `maximum`, `pattern`.
 
+Un `allOf` con varias partes, por ejemplo dos `$ref`, se edita como un solo objeto con las propiedades de todas.
+
 Las reglas `if` / `then` / `else` (sueltas o en `allOf`) hacen obligatorias (`required`) u ocultan (`false`) otras propiedades del
 mismo objeto. La condición puede mirar el valor (`const`, `enum`), solo si la propiedad está puesta (`required`), o lo contrario (`not`).
 También se aplican dentro del objeto elegido en una propiedad de varios tipos (`oneOf`).

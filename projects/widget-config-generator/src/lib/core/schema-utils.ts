@@ -31,9 +31,57 @@ export function resolveRef(root: JsonSchema, ref: string): JsonSchema {
 /**
  * Sigue los $ref y mezcla las palabras clave hermanas, de modo que
  * { "$ref": "#/$defs/keyValueMap", "x-ui": { "label": "Criteria share" } }
- * hereda la definición y sobrescribe solo la etiqueta.
+ * hereda la definición y sobrescribe solo la etiqueta. Las partes de un allOf también se juntan en un solo esquema.
  */
 export function resolveSchema(root: JsonSchema, schema: JsonSchema, depth = 0): JsonSchema {
+  return mergeParts(root, resolveReference(root, schema, depth), depth);
+}
+
+/** ¿Es una parte de una combinación, y no una regla (if/then/else, o "al menos una" con anyOf)? */
+function isPart(schema: JsonSchema): boolean {
+  return !schema.if && ['$ref', 'type', 'properties', 'allOf'].some(keyword => keyword in schema);
+}
+
+/**
+ * Junta en un solo esquema las partes de un allOf: { "allOf": [{ "$ref": A }, { "$ref": B }] } es un objeto con las
+ * propiedades de A y de B. Las reglas de cada parte se quedan en allOf, y lo que hay al lado de allOf tiene preferencia.
+ */
+function mergeParts(root: JsonSchema, schema: JsonSchema, depth: number): JsonSchema {
+  if (!schema.allOf?.some(isPart)) {
+    return schema;
+  }
+  const { allOf, ...own } = schema;
+  const parts = allOf.filter(isPart).map(part => resolveSchema(root, part, depth + 1));
+  const rules = allOf.filter(part => !isPart(part));
+  return [...parts, own].reduce<JsonSchema>(
+    (merged, partSchema) => {
+      const { if: condition, then: effect, else: otherwise, allOf: partRules = [], ...part } = partSchema;
+      const properties = { ...merged.properties };
+      for (const [key, prop] of Object.entries(part.properties ?? {})) {
+        const other = properties[key];
+        // Si dos partes definen la misma propiedad, tiene que cumplir las dos; si una la prohíbe, no existe.
+        properties[key] =
+          other === undefined || other === prop || isForbidden(prop) ? prop : isForbidden(other) ? other : { allOf: [other, prop] };
+      }
+      const required = [...new Set<string>([...(merged.required ?? []), ...(part.required ?? [])])];
+      return {
+        ...merged,
+        ...part,
+        'x-ui': { ...merged['x-ui'], ...part['x-ui'] },
+        ...(Object.keys(properties).length ? { properties } : {}),
+        ...(required.length ? { required } : {}),
+        allOf: [
+          ...(merged.allOf ?? []),
+          ...(condition ? [{ if: condition, then: effect, else: otherwise }] : []),
+          ...(partRules as JsonSchema[])
+        ]
+      };
+    },
+    { allOf: rules } as JsonSchema
+  );
+}
+
+function resolveReference(root: JsonSchema, schema: JsonSchema, depth: number): JsonSchema {
   if (!schema.$ref) {
     return schema;
   }
@@ -52,6 +100,10 @@ export function resolveSchema(root: JsonSchema, schema: JsonSchema, depth = 0): 
   //   { "$ref": "#/$defs/field", "properties": { "tooltip": false } }
   if (target.properties && siblings.properties) {
     merged.properties = { ...target.properties, ...siblings.properties };
+  }
+  // Las reglas y las partes de al lado tampoco sustituyen a las del destino.
+  if (target.allOf && siblings.allOf) {
+    merged.allOf = [...target.allOf, ...siblings.allOf];
   }
   return merged;
 }
