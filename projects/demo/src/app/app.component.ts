@@ -1,10 +1,12 @@
 import { HttpClient } from "@angular/common/http";
-import { Component } from "@angular/core";
+import { Component, HostListener, ViewChild } from "@angular/core";
+import { DemoMenu, DemoMenuItem } from "./models/demo-menu.model";
 import {
   FhirPathEvaluateRequest,
   JsonSchema,
   SchemaLoaderService,
   ValidationIssue,
+  WidgetGeneratorComponent,
 } from "@robequiron/widget-config-generator";
 
 /**
@@ -21,6 +23,18 @@ const CONFIG_STORAGE_KEY = "widget-generator.config";
  */
 const LOADED_SCHEMA_FOLDER = "cargado/";
 
+declare global {
+  interface Window {
+    /** Solo existe en la aplicación de escritorio (preload.js). */
+    wgElectron?: {
+      saveConfig(text: string): Promise<boolean>;
+      chooseSchema(): Promise<void>;
+      useDefaultSchema(): Promise<void>;
+      openConfig(): Promise<void>;
+    };
+  }
+}
+
 /** Recurso de ejemplo para el evaluador FHIRPath. */
 const SAMPLE_RESOURCE_URL = "assets/fhir/patient-example.json";
 /** El último recurso usado en el evaluador se recuerda en este navegador. */
@@ -31,6 +45,27 @@ const ENVIRONMENT_STORAGE_KEY = "widget-generator.fhirpath-environment";
 @Component({
   selector: "app-root",
   template: `
+    <nav class="menubar app-menubar" *ngIf="menus.length" (click)="$event.stopPropagation()">
+      <div class="menubar__menu" *ngFor="let menu of menus; trackBy: trackMenu">
+        <button
+          type="button"
+          class="menubar__title"
+          [class.menubar__title--open]="openMenu === menu.label"
+          (click)="toggleMenu(menu.label)"
+          (mouseenter)="hoverMenu(menu.label)"
+        >
+          {{ menu.label }}
+        </button>
+        <div class="menubar__dropdown" *ngIf="openMenu === menu.label">
+          <ng-container *ngFor="let item of menu.submenu; trackBy: trackMenuItem">
+            <hr *ngIf="item.type === 'separator'; else option" />
+            <ng-template #option>
+              <button type="button" (click)="runMenuItem(item)">{{ item.label }}</button>
+            </ng-template>
+          </ng-container>
+        </div>
+      </div>
+    </nav>
     <wg-widget-generator
       *ngIf="schema; else loadingTpl"
       [schema]="schema"
@@ -38,6 +73,9 @@ const ENVIRONMENT_STORAGE_KEY = "widget-generator.fhirpath-environment";
       (configChange)="onConfigChange($event)"
       (issuesChange)="issues = $event"
       (fhirPathEvaluate)="openEvaluator($event)"
+      [applyEnabled]="isDesktop"
+      [previewUrl]="desktopPreviewUrl"
+      (applyConfig)="saveConfig($event)"
     >
       <!--
         Vista previa del widget (panel central, arriba). Cuando esté disponible el
@@ -89,6 +127,13 @@ const ENVIRONMENT_STORAGE_KEY = "widget-generator.fhirpath-environment";
 export class AppComponent {
   schema?: JsonSchema;
   error?: string;
+  /** true con la aplicación de escritorio: solo entonces se muestra Aplicar. */
+  isDesktop = !!window.wgElectron;
+  @ViewChild(WidgetGeneratorComponent) generator?: WidgetGeneratorComponent;
+  /** Menú abierto de la barra (null si ninguno). */
+  openMenu: string | null = null;
+  /** Con la aplicación de escritorio, la vista previa es el proyecto de Angular que corre en localhost:4200. */
+  desktopPreviewUrl = window.wgElectron ? 'http://localhost:4200' : '';
   /** Cada esquema cargado recuerda su propia configuración. */
   configStorageKey = CONFIG_STORAGE_KEY;
 
@@ -126,6 +171,72 @@ export class AppComponent {
 
   onConfigChange(config: unknown): void {
     this.config = config;
+  }
+
+  /** Barra de menús dentro de la ventana, como en json-map. Solo en la aplicación de escritorio. */
+  get menus(): DemoMenu[] {
+    if (!this.isDesktop) {
+      return [];
+    }
+    return [
+      {
+        label: "Archivo",
+        submenu: [
+          { label: "Cargar esquema…", click: () => window.wgElectron?.chooseSchema() },
+          { label: "Usar el esquema de la aplicación", click: () => window.wgElectron?.useDefaultSchema() },
+          { type: "separator" },
+          { label: "Abrir configuración…", click: () => window.wgElectron?.openConfig() },
+          { label: "Guardar y recargar", click: () => this.generator?.apply() },
+        ],
+      },
+      {
+        label: "Ver",
+        submenu: [{ label: "Recargar vista previa", click: () => this.generator?.reloadPreview() }],
+      },
+    ];
+  }
+
+  trackMenu(_: number, menu: DemoMenu): string {
+    return menu.label;
+  }
+
+  trackMenuItem(index: number, item: DemoMenuItem): string {
+    return `${index}:${item.label ?? item.type}`;
+  }
+
+  toggleMenu(label: string): void {
+    this.openMenu = this.openMenu === label ? null : label;
+  }
+
+  /** Con un menú abierto, pasar el ratón por otro lo abre. */
+  hoverMenu(label: string): void {
+    if (this.openMenu) {
+      this.openMenu = label;
+    }
+  }
+
+  runMenuItem(item: DemoMenuItem): void {
+    this.openMenu = null;
+    item.click?.();
+  }
+
+  @HostListener("document:click")
+  closeMenus(): void {
+    this.openMenu = null;
+  }
+
+  /** Ctrl+S (Cmd+S en Mac) guarda y recarga. */
+  @HostListener("document:keydown", ["$event"])
+  onKeydown(event: KeyboardEvent): void {
+    if (this.isDesktop && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      this.generator?.apply();
+    }
+  }
+
+  /** Aplicar: guarda en el fichero abierto y recarga la vista previa (solo en la aplicación de escritorio). */
+  saveConfig(config: unknown): void {
+    window.wgElectron?.saveConfig(JSON.stringify(config, null, 2));
   }
 
   openEvaluator(request: FhirPathEvaluateRequest): void {

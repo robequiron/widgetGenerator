@@ -6,7 +6,7 @@
   "peerDependencies": {
     "@angular/common": "^15.1.1",
     "@angular/core": "^15.1.1",
-    "@robequiron/json-viewer": "^1.1.0"
+    "@robequiron/json-viewer": "^1.5.1"
   },
   "dependencies": {
     "tslib": "^2.3.0"

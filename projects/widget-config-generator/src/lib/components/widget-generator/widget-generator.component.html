@@ -2,6 +2,23 @@
   <header class="wg-toolbar">
     <span class="wg-toolbar__title"><i class="pi pi-sliders-h"></i>{{ title }}</span>
     <span class="wg-toolbar__spacer"></span>
+    <button
+      *ngIf="canApply"
+      pButton
+      type="button"
+      icon="pi pi-check"
+      label="Aplicar"
+      class="p-button-sm"
+      pTooltip="Guardar y recargar la vista previa (Ctrl+S)"
+      tooltipPosition="bottom"
+      (click)="apply()"></button>
+    <input
+      type="text"
+      class="wg-preview-url"
+      placeholder="URL de la vista previa (vacío = plantilla)"
+      title="Aplicación que pinta el widget en la vista previa, p. ej. http://localhost:4200"
+      [value]="previewUrlValue"
+      (change)="onPreviewUrlChange($any($event.target).value)" />
     <span class="wg-saved" *ngIf="storageKey && savedAt" title="Guardado en este navegador (localStorage)">
       <i class="pi pi-save"></i>Guardado {{ savedAt | date: 'HH:mm:ss' }}
     </span>
@@ -68,6 +85,9 @@
                     tooltipPosition="left" (click)="toggleWidgetFocus()"></button>
                 </div>
                 <div class="wg-preview-body">
+                  <iframe *ngIf="previewSafeUrl; else templatePreview" #previewFrame class="wg-preview-frame"
+                    [src]="previewSafeUrl" title="Vista previa del widget"></iframe>
+                  <ng-template #templatePreview>
                   <ng-container *ngIf="previewTemplate; else noPreview">
                     <ng-container *ngTemplateOutlet="previewTemplate; context: previewContext"></ng-container>
                   </ng-container>
@@ -77,6 +97,7 @@
                       <p>Aquí se verá el widget con la configuración actual.</p>
                       <small>Pendiente de conectar: añade una plantilla <code>#widgetPreview</code> al generador.</small>
                     </div>
+                  </ng-template>
                   </ng-template>
                 </div>
               </div>

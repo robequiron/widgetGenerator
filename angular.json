@@ -6,34 +6,6 @@
     "analytics": false
   },
   "projects": {
-    "json-viewer": {
-      "projectType": "library",
-      "root": "projects/json-viewer",
-      "sourceRoot": "projects/json-viewer/src",
-      "prefix": "jv",
-      "schematics": {
-        "@schematics/angular:component": {
-          "style": "scss"
-        }
-      },
-      "architect": {
-        "build": {
-          "builder": "@angular-devkit/build-angular:ng-packagr",
-          "options": {
-            "project": "projects/json-viewer/ng-package.json"
-          },
-          "configurations": {
-            "production": {
-              "tsConfig": "projects/json-viewer/tsconfig.lib.prod.json"
-            },
-            "development": {
-              "tsConfig": "projects/json-viewer/tsconfig.lib.json"
-            }
-          },
-          "defaultConfiguration": "production"
-        }
-      }
-    },
     "fhirpath-evaluator": {
       "projectType": "library",
       "root": "projects/fhirpath-evaluator",

@@ -5,10 +5,7 @@
     "declaration": true,
     "declarationMap": true,
     "inlineSources": true,
-    "types": [],
-    "paths": {
-      "@robequiron/json-viewer": ["dist/json-viewer"]
-    }
+    "types": []
   },
   "exclude": ["**/*.spec.ts"]
 }
