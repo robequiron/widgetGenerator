@@ -13,9 +13,9 @@
       "type": "string",
       "description": "Expresión FHIRPath condicional.",
       "x-ui": {
-        "label": "fhirpathcondition",
         "placeholder": "Patient.active = true"
-      }
+      },
+      "title": "fhirpathcondition"
     },
     "translationKey": {
       "type": "string",
@@ -29,17 +29,15 @@
     "attribute": {
       "type": "string",
       "x-ui": {
-        "label": " attribute",
         "placeholder": "p-text-center"
-      }
+      },
+      "title": "attribute"
     },
     "visible": {
       "type": "boolean",
       "default": true,
       "description": "Si el elemento se muestra.",
-      "x-ui": {
-        "label": "Visible"
-      }
+      "title": "Visible"
     },
     "order": {
       "type": "string",
@@ -50,9 +48,7 @@
       ],
       "default": "asc",
       "description": "Orden de la columna.",
-      "x-ui": {
-        "label": "order"
-      }
+      "title": "order"
     },
     "keyValueMap": {
       "type": "object",

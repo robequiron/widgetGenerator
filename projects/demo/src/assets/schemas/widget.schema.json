@@ -1,133 +1,81 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Widget",
   "type": "object",
-  "x-ui": {
-    "label": "Widget",
-    "icon": "pi pi-th-large"
-  },
   "properties": {
     "name": {
       "type": "string",
       "enum": [
-        "oh-widget-wc-summary",
-        "oh-widget-wc-worklist",
-        "oh-widget-wc-vital-signs",
-        "oh-widget-wc-summary"
+        "widget-list",
+        "widget-summary",
+        "widget-form"
       ],
-      "description": "Tipo de widget. Solo admite los valores de la lista.",
-      "x-ui": {
-        "label": "Name"
-      }
+      "title": "Nombre del componente",
+      "description": "Componente widget a mostrar",
+      "default": "widget-summary"
     },
     "id": {
       "type": "string",
-      "description": "Identificador del widget.",
-      "x-ui": {
-        "label": "Id",
-        "placeholder": "Identificador del widget"
-      }
+      "title": "Identificador del widget",
+      "description": "Identificado del widget"
     },
     "visible": {
-      "type": "boolean",
-      "default": true,
-      "description": "Si el widget se muestra.",
+      "$ref": "utils.schema.json#/$defs/visible",
+      "title": "Visible",
+      "description": "Es visible el Widget",
       "x-ui": {
-        "label": "Visible"
+        "icon": "pi pi-eye"
       }
     },
     "extraInputComponent": {
       "type": "object",
-      "description": "Valores que se pasan a los @Input del componente del widget.",
-      "additionalProperties": {
-        "type": "string"
-      },
       "properties": {
         "idWidget": {
           "type": "string",
-          "description": "Identificador del widget"
+          "title": "Identificador del Widget",
+          "description": "Identificador del Widget"
         },
         "wcTitle": {
           "type": "string",
-          "description": "Título del web component"
+          "title": "Título del Widget",
+          "description": "Título del Widget"
         },
-        "flgCreateElement": {
-          "type": "boolean",
-          "description": "Flag de creación de elemento"
-        },
-        "fltExtraButtons": {
-          "type": "boolean",
-          "description": "Flag de botones extra"
+        "headerActions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "identificador": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Actions",
+          "x-ui": {
+            "icon": "pi pi-list"
+          }
         }
       },
+      "title": "Inputs Extras del Componente",
+      "description": "Añadir input extras en el componente.",
       "x-ui": {
-        "widget": "keyValue",
-        "label": "extraInputComponent",
-        "icon": "pi pi-sign-in",
         "keyLabel": "Input",
-        "valueLabel": "Valor"
-      }
-    },
-    "i18n": {
-      "type": "object",
-      "description": "Traducciones de los textos del widget.",
-      "properties": {
-        "es": {
-          "$ref": "utils.schema.json#/$defs/keyValueMap",
-          "description": "Traducciones al español",
-          "x-ui": {
-            "label": "Español (es)",
-            "icon": "pi pi-language",
-            "keyLabel": "Texto",
-            "valueLabel": "Traducción"
-          }
-        },
-        "en": {
-          "$ref": "utils.schema.json#/$defs/keyValueMap",
-          "description": "Traducciones al inglés",
-          "x-ui": {
-            "label": "Inglés (en)",
-            "icon": "pi pi-language",
-            "keyLabel": "Texto",
-            "valueLabel": "Traducción"
-          }
-        }
-      },
-      "x-ui": {
-        "label": "i18n",
-        "icon": "pi pi-globe"
+        "valueLabel": "Valor",
+        "control": "keyValue"
       }
     },
     "config": {
-      "$ref": "config.schema.json#/$defs/config"
+      "$ref": "config2.schema.json#/$defs/config",
+      "title": "Configuración"
     }
   },
+  "x-ui": {
+    "icon": "pi pi-table"
+  },
   "required": [
-    "name",
-    "config"
+    "name"
   ],
-  "allOf": [
-    {
-      "$comment": "vital-signs no admite columnas",
-      "if": {
-        "properties": {
-          "name": {
-            "const": "oh-widget-wc-vital-signs"
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
-      "then": {
-        "properties": {
-          "config": {
-            "properties": {
-              "columns": false
-            }
-          }
-        }
-      }
-    }
-  ]
+  "title": "Widget"
 }

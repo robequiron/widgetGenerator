@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "config": {
+      "type": "object",
+      "properties": {
+        "i18n": {
+          "type": "object",
+          "properties": {
+            "es": {
+              "type": "object",
+              "properties": {},
+              "x-ui": {
+                "control": "keyValue",
+                "keyLabel": "Name",
+                "valueLabel": "Value"
+              }
+            },
+            "en": {
+              "type": "object",
+              "properties": {},
+              "x-ui": {
+                "keyLabel": "Name",
+                "valueLabel": "Value",
+                "control": "keyValue"
+              }
+            }
+          }
+        },
+        "requestMethod": {
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST"
+          ],
+          "title": "Método HTTP",
+          "description": "Métodos de la petición HTTP",
+          "default": "GET",
+          "examples": [
+            "GET"
+          ],
+          "deprecated": true
+        },
+        "urlSearch": {
+          "type": "string",
+          "title": "Url de búsqueda",
+          "description": "URL para la obtención de los datos."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "nuevoCampo": {
+                      "title": "Añadir array de campos",
+                      "description": "Añadir array de campos",
+                      "$ref": "#/$defs/nuevoCampo"
+                    }
+                  }
+                },
+                "title": "Nuevo array de campos"
+              },
+              {
+                "title": "Nuevo Campo",
+                "$ref": "#/$defs/nuevoCampo"
+              }
+            ]
+          }
+        }
+      },
+      "title": "Configuración",
+      "description": "Configuración del widget",
+      "x-ui": {
+        "icon": "pi pi-cog"
+      }
+    },
+    "nuevoCampo": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "title": "Tipo de campo",
+          "description": "Tipo de campo a mostrar",
+          "enum": [
+            "icon",
+            "text"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Label",
+          "description": "Etiqueta del campo",
+          "x-ui": {
+            "control": "translationKey",
+            "i18nPath": "config.i18n"
+          }
+        }
+      },
+      "title": "Nuevo Campo",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "text"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "title": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "icon"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "label": false
+            }
+          },
+          "else": {
+            "properties": {
+              "title": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}
