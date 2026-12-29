@@ -203,6 +203,62 @@ function updateMenu() {
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'editMenu' }]) : null);
 }
 
+/**
+ * Recursos FHIR que devuelve la vista previa (iframe). El depurador de la ventana ve sus peticiones:
+ * guardamos cada respuesta JSON con su URL; si se repite la misma URL, sustituye a la anterior.
+ */
+const FHIR_RESOURCES = new Map(); // url -> { url, resource, capturedAt }
+const PENDING_RESPONSES = new Map(); // requestId -> { url, mimeType }
+
+function captureFhirResponses(webContents) {
+  try {
+    webContents.debugger.attach('1.3');
+  } catch (error) {
+    console.error('No se pudo adjuntar el depurador para capturar recursos FHIR:', error);
+    return;
+  }
+
+  webContents.debugger.sendCommand('Network.enable').catch((error) => {
+    console.error('No se pudo activar la red del depurador:', error);
+  });
+
+  webContents.debugger.on('message', async (_event, method, params) => {
+    if (method === 'Network.responseReceived') {
+      PENDING_RESPONSES.set(params.requestId, { url: params.response.url, mimeType: params.response.mimeType || '' });
+      return;
+    }
+    if (method === 'Network.loadingFailed') {
+      PENDING_RESPONSES.delete(params.requestId);
+      return;
+    }
+    if (method !== 'Network.loadingFinished') {
+      return;
+    }
+
+    const info = PENDING_RESPONSES.get(params.requestId);
+    PENDING_RESPONSES.delete(params.requestId);
+    if (!info || !/json|fhir/i.test(info.mimeType)) {
+      return;
+    }
+
+    try {
+      const { body, base64Encoded } = await webContents.debugger.sendCommand('Network.getResponseBody', {
+        requestId: params.requestId,
+      });
+      const resource = JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body);
+      if (!resource || typeof resource.resourceType !== 'string') {
+        return;
+      }
+      FHIR_RESOURCES.delete(info.url);
+      FHIR_RESOURCES.set(info.url, { url: info.url, resource, capturedAt: new Date().toISOString() });
+    } catch {
+      // No es JSON o el cuerpo ya no está disponible: se ignora.
+    }
+  });
+}
+
+ipcMain.handle('wg:fhir-resources', () => [...FHIR_RESOURCES.values()]);
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -235,6 +291,7 @@ function createWindow() {
     mainWindow = null;
   });
 
+  captureFhirResponses(mainWindow.webContents);
   showSchema();
 }
 

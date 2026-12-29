@@ -14,4 +14,6 @@ contextBridge.exposeInMainWorld('wgElectron', {
   useDefaultSchema: () => ipcRenderer.invoke('wg:use-default-schema'),
   /** Archivo > Abrir configuración. */
   openConfig: () => ipcRenderer.invoke('wg:open-config'),
+  /** Recursos FHIR capturados de la vista previa: [{ url, resource, capturedAt }]. */
+  fhirResources: () => ipcRenderer.invoke('wg:fhir-resources'),
 });
