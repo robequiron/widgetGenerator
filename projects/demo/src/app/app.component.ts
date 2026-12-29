@@ -31,6 +31,8 @@ declare global {
       chooseSchema(): Promise<void>;
       useDefaultSchema(): Promise<void>;
       openConfig(): Promise<void>;
+      schemaPath(): Promise<string | null>;
+      configPath(): Promise<string | null>;
     };
   }
 }
@@ -65,6 +67,12 @@ const ENVIRONMENT_STORAGE_KEY = "widget-generator.fhirpath-environment";
           </ng-container>
         </div>
       </div>
+      <span class="menubar__schema" [title]="schemaFullPath || 'Esquema de la aplicación'">
+        Esquema: {{ schemaName }}
+      </span>
+      <span class="menubar__schema menubar__schema--config" [title]="configFullPath || 'Sin configuración abierta'">
+        Configuración: {{ configName }}
+      </span>
     </nav>
     <wg-widget-generator
       *ngIf="schema; else loadingTpl"
@@ -132,6 +140,14 @@ export class AppComponent {
   @ViewChild(WidgetGeneratorComponent) generator?: WidgetGeneratorComponent;
   /** Menú abierto de la barra (null si ninguno). */
   openMenu: string | null = null;
+  /** Nombre del esquema que se está leyendo (solo el fichero). */
+  schemaName = "Esquema de la aplicación";
+  /** Ruta completa del esquema cargado, para el aviso al pasar el cursor. */
+  schemaFullPath = "";
+  /** Nombre de la configuración abierta (solo el fichero), o "Ninguna". */
+  configName = "Ninguna";
+  /** Ruta completa de la configuración abierta. */
+  configFullPath = "";
   /** Con la aplicación de escritorio, la vista previa es el proyecto de Angular que corre en localhost:4200. */
   desktopPreviewUrl = window.wgElectron ? 'http://localhost:4200' : '';
   /** Cada esquema cargado recuerda su propia configuración. */
@@ -154,6 +170,7 @@ export class AppComponent {
     private readonly http: HttpClient,
   ) {
     this.lastResource = this.loadSavedResource();
+    void this.loadSchemaInfo();
     // Carga el esquema principal y todos los ficheros a los que referencia
     // ("columns.schema.json#/..."), y los une en uno solo.
     const loadedUrl = this.findLoadedSchemaUrl();
@@ -167,6 +184,28 @@ export class AppComponent {
         (err) =>
           (this.error = `Error en el esquema: ${err.message ?? err}. ¿Son JSON válidos?`),
       );
+  }
+
+  /** Muestra en la barra qué esquema se está leyendo (solo en la aplicación de escritorio). */
+  private async loadSchemaInfo(): Promise<void> {
+    const path = await window.wgElectron?.schemaPath();
+    if (path) {
+      this.schemaFullPath = path;
+      this.schemaName = path.split(/[\\/]/).pop() ?? path;
+    }
+    this.setConfigPath((await window.wgElectron?.configPath()) ?? null);
+  }
+
+  /** Muestra en la barra qué configuración está abierta. */
+  private setConfigPath(path: string | null): void {
+    this.configFullPath = path ?? "";
+    this.configName = path ? path.split(/[\\/]/).pop() ?? path : "Ninguna";
+  }
+
+  /** Al abrir una configuración con Archivo > Abrir configuración, se actualiza la barra. */
+  @HostListener("window:wg-config-path", ["$event"])
+  onConfigPathEvent(event: Event): void {
+    this.setConfigPath((event as CustomEvent<string | null>).detail);
   }
 
   onConfigChange(config: unknown): void {

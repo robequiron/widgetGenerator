@@ -6,7 +6,17 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, session, shell
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { LOADED_PREFIX, loadSchemaPath, saveSchemaPath, findSchemaProblem, resolveLoadedFile } = require('./schema-file');
+const {
+  LOADED_PREFIX,
+  loadSchemaPath,
+  saveSchemaPath,
+  loadLastFolder,
+  saveLastFolder,
+  loadConfigPath,
+  saveConfigPath,
+  findSchemaProblem,
+  resolveLoadedFile,
+} = require('./schema-file');
 
 /** Demo compilada por `npm run electron:web`. */
 const DEMO_FOLDER = path.join(__dirname, 'demo');
@@ -119,7 +129,7 @@ async function chooseSchema() {
   const options = {
     title: 'Cargar el esquema principal',
     message: 'Elige el fichero principal del esquema',
-    defaultPath: schemaPath ?? undefined,
+    defaultPath: schemaPath ?? loadLastFolder(),
     filters: [{ name: 'JSON', extensions: ['json'] }],
     properties: ['openFile'],
   };
@@ -129,6 +139,7 @@ async function chooseSchema() {
   if (canceled || filePaths.length === 0) {
     return;
   }
+  saveLastFolder(path.dirname(filePaths[0]));
   const problem = findSchemaProblem(filePaths[0]);
   if (problem) {
     await showProblem(filePaths[0], problem);
@@ -141,6 +152,7 @@ async function chooseSchema() {
 async function openConfig() {
   const options = {
     title: 'Abrir configuración',
+    defaultPath: loadLastFolder(),
     filters: [{ name: 'JSON', extensions: ['json'] }],
     properties: ['openFile'],
   };
@@ -158,8 +170,10 @@ async function openConfig() {
     return;
   }
   configPath = filePaths[0];
+  saveConfigPath(configPath);
+  saveLastFolder(path.dirname(filePaths[0]));
   mainWindow?.webContents.executeJavaScript(
-    `window.dispatchEvent(new CustomEvent('wg-open-config', { detail: ${JSON.stringify(text)} }))`,
+    `window.dispatchEvent(new CustomEvent('wg-open-config', { detail: ${JSON.stringify(text)} })); window.dispatchEvent(new CustomEvent('wg-config-path', { detail: ${JSON.stringify(configPath)} }))`,
   );
 }
 
@@ -179,6 +193,8 @@ ipcMain.handle('wg:save-config', (_event, text) => {
 });
 
 ipcMain.handle('wg:choose-schema', () => chooseSchema());
+ipcMain.handle('wg:schema-path', () => schemaPath);
+ipcMain.handle('wg:config-path', () => configPath);
 ipcMain.handle('wg:use-default-schema', () => changeSchema(null));
 ipcMain.handle('wg:open-config', () => openConfig());
 
@@ -231,6 +247,7 @@ app.whenReady().then(() => {
   registerDownloads();
   allowKeycloakInFrames();
   schemaPath = loadSchemaPath();
+  configPath = loadConfigPath();
   updateMenu();
   createWindow();
   // Si el recordado ya no está o se ha estropeado, se avisa: la página no podría enseñar nada.

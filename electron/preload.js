@@ -6,6 +6,10 @@ contextBridge.exposeInMainWorld('wgElectron', {
   saveConfig: (text) => ipcRenderer.invoke('wg:save-config', text),
   /** Archivo > Cargar esquema. */
   chooseSchema: () => ipcRenderer.invoke('wg:choose-schema'),
+  /** Ruta del esquema cargado, o null si se usa el de la aplicación. */
+  schemaPath: () => ipcRenderer.invoke('wg:schema-path'),
+  /** Ruta de la configuración abierta, o null si no hay ninguna. */
+  configPath: () => ipcRenderer.invoke('wg:config-path'),
   /** Archivo > Usar el esquema de la aplicación. */
   useDefaultSchema: () => ipcRenderer.invoke('wg:use-default-schema'),
   /** Archivo > Abrir configuración. */

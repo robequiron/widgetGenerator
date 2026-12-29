@@ -122,4 +122,17 @@ app-root {
     outline: 2px solid rgb(59 130 246 / 0.35);
     outline-offset: 1px;
   }
+
+  .menubar__schema {
+    margin-left: auto;
+    align-self: center;
+    padding: 0 8px;
+    color: #64748b;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .menubar__schema--config {
+    margin-left: 0;
+  }
 }
