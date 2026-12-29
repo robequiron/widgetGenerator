@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Widget",
+  "type": "object",
+  "x-ui": {
+    "label": "Widget",
+    "icon": "pi pi-th-large"
+  },
+  "properties": {
+    "name": {
+      "type": "string",
+      "enum": [
+        "oh-widget-wc-summary",
+        "oh-widget-wc-worklist",
+        "oh-widget-wc-vital-signs",
+        "oh-widget-wc-summary"
+      ],
+      "description": "Tipo de widget. Solo admite los valores de la lista.",
+      "x-ui": {
+        "label": "Name"
+      }
+    },
+    "id": {
+      "type": "string",
+      "description": "Identificador del widget.",
+      "x-ui": {
+        "label": "Id",
+        "placeholder": "Identificador del widget"
+      }
+    },
+    "visible": {
+      "type": "boolean",
+      "default": true,
+      "description": "Si el widget se muestra.",
+      "x-ui": {
+        "label": "Visible"
+      }
+    },
+    "extraInputComponent": {
+      "type": "object",
+      "description": "Valores que se pasan a los @Input del componente del widget.",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "properties": {
+        "idWidget": {
+          "type": "string",
+          "description": "Identificador del widget"
+        },
+        "wcTitle": {
+          "type": "string",
+          "description": "Título del web component"
+        },
+        "flgCreateElement": {
+          "type": "boolean",
+          "description": "Flag de creación de elemento"
+        },
+        "fltExtraButtons": {
+          "type": "boolean",
+          "description": "Flag de botones extra"
+        }
+      },
+      "x-ui": {
+        "widget": "keyValue",
+        "label": "extraInputComponent",
+        "icon": "pi pi-sign-in",
+        "keyLabel": "Input",
+        "valueLabel": "Valor"
+      }
+    },
+    "i18n": {
+      "type": "object",
+      "description": "Traducciones de los textos del widget.",
+      "properties": {
+        "es": {
+          "$ref": "utils.schema.json#/$defs/keyValueMap",
+          "description": "Traducciones al español",
+          "x-ui": {
+            "label": "Español (es)",
+            "icon": "pi pi-language",
+            "keyLabel": "Texto",
+            "valueLabel": "Traducción"
+          }
+        },
+        "en": {
+          "$ref": "utils.schema.json#/$defs/keyValueMap",
+          "description": "Traducciones al inglés",
+          "x-ui": {
+            "label": "Inglés (en)",
+            "icon": "pi pi-language",
+            "keyLabel": "Texto",
+            "valueLabel": "Traducción"
+          }
+        }
+      },
+      "x-ui": {
+        "label": "i18n",
+        "icon": "pi pi-globe"
+      }
+    },
+    "config": {
+      "$ref": "config.schema.json#/$defs/config"
+    }
+  },
+  "required": [
+    "name",
+    "config"
+  ],
+  "allOf": [
+    {
+      "$comment": "vital-signs no admite columnas",
+      "if": {
+        "properties": {
+          "name": {
+            "const": "oh-widget-wc-vital-signs"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "then": {
+        "properties": {
+          "config": {
+            "properties": {
+              "columns": false
+            }
+          }
+        }
+      }
+    }
+  ]
+}

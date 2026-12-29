@@ -4,7 +4,6 @@
     "baseUrl": "./",
     "paths": {
       "@robequiron/widget-config-generator": ["projects/widget-config-generator/src/public-api.ts"],
-      "@robequiron/json-viewer": ["projects/json-viewer/src/public-api.ts"],
       "@robequiron/fhirpath-evaluator": ["projects/fhirpath-evaluator/src/public-api.ts"]
     },
     "outDir": "./dist/out-tsc",

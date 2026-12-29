@@ -1,7 +1,9 @@
 import {
   Component,
   ContentChild,
+  ElementRef,
   EventEmitter,
+  HostListener,
   Input,
   OnChanges,
   OnDestroy,
@@ -9,8 +11,10 @@ import {
   Output,
   SimpleChanges,
   TemplateRef,
+  ViewChild,
   ViewEncapsulation
 } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Subscription, debounceTime, filter, map } from 'rxjs';
 import { pathToKey, removeKeys, ROOT_KEY } from '../../core/json-path';
 import { conditionalRequiredKeys, createDefault, forbiddenKeys, virtualKeys } from '../../core/schema-utils';
@@ -21,6 +25,9 @@ import { AddRequest, ConfigTreeNode } from '../../models/tree.model';
 import { SchemaValidationService } from '../../services/schema-validation.service';
 import { WidgetLayout, WidgetPreviewContext } from '../../models/preview.model';
 import { WidgetConfigStore } from '../../utils/widget-config.store';
+
+/** Clave de localStorage con la URL de la vista previa escrita en la barra superior. */
+const PREVIEW_URL_KEY = 'wg.previewUrl';
 
 /**
  * Generador completo: barra superior, árbol (izquierda), JSON (centro) y edición (derecha).
@@ -44,6 +51,14 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
    * Sin clave no se guarda nada.
    */
   @Input() storageKey?: string;
+  /** Muestra el botón Aplicar (y Ctrl+S, desde Electron). Lo que se aplica llega por (applyConfig). */
+  @Input() applyEnabled = false;
+  /**
+   * URL por defecto de la vista previa: una aplicación que pinta el widget en un iframe
+   * (p. ej. http://localhost:4200). Lo que se escriba en la barra superior se guarda y tiene prioridad.
+   * Vacía = se usa la plantilla #widgetPreview.
+   */
+  @Input() previewUrl?: string;
 
   @Output() readonly configChange = new EventEmitter<unknown>();
   @Output() readonly issuesChange = new EventEmitter<ValidationIssue[]>();
@@ -52,6 +67,8 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
    * el botón aparece desactivado. Para guardar una expresión: request.apply(nueva).
    */
   @Output() readonly fhirPathEvaluate = new EventEmitter<FhirPathEvaluateRequest>();
+  /** Se emite al pulsar Aplicar: la aplicación guarda la configuración y recarga la vista previa. */
+  @Output() readonly applyConfig = new EventEmitter<unknown>();
 
   /**
    * Plantilla de la vista previa del widget (panel central, arriba). La aporta la
@@ -65,6 +82,12 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
    */
   @ContentChild('widgetPreview', { read: TemplateRef })
   previewTemplate?: TemplateRef<WidgetPreviewContext>;
+
+  /** Versión segura de previewUrl para el iframe (se calcula al cambiar la URL, no en cada ciclo). */
+  previewSafeUrl?: SafeResourceUrl;
+  /** Texto del campo de la barra superior. Vacío = plantilla #widgetPreview. */
+  previewUrlValue = '';
+  @ViewChild('previewFrame') previewFrame?: ElementRef<HTMLIFrameElement>;
 
   /** Paneles contraídos. Se recuerdan en localStorage ("<storageKey>.layout"). */
   layout: WidgetLayout = { tree: false, editor: false, json: false };
@@ -95,7 +118,11 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   private sub?: Subscription;
   private saveSub?: Subscription;
 
-  constructor(readonly store: WidgetConfigStore, private readonly validation: SchemaValidationService) {}
+  constructor(
+    readonly store: WidgetConfigStore,
+    private readonly validation: SchemaValidationService,
+    private readonly sanitizer: DomSanitizer
+  ) {}
 
   /** El botón FHIRPath del formulario solo se activa si alguien escucha (fhirPathEvaluate). */
   get fhirPathEvaluatorEnabled(): boolean {
@@ -116,6 +143,8 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.layout = this.loadLayout();
+    this.previewUrlValue = this.loadPreviewUrl() ?? this.previewUrl ?? '';
+    this.applyPreviewUrl(this.previewUrlValue);
 
     this.sub = this.store.config$
       .pipe(filter(config => config !== undefined))
@@ -134,6 +163,74 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
     this.saveSub?.unsubscribe();
+  }
+
+  /** Aplicar solo tiene sentido con la vista previa en iframe; con la plantilla, el widget ya se actualiza solo. */
+  get canApply(): boolean {
+    return this.applyEnabled && !!this.previewSafeUrl;
+  }
+
+  /** Aplicar la configuración actual (botón Aplicar o Ctrl+S desde Electron). */
+  apply(): void {
+    this.applyConfig.emit(this.toOutput(this.config));
+  }
+
+  @HostListener('window:wg-apply')
+  onApplyEvent(): void {
+    if (this.canApply) {
+      this.apply();
+    }
+  }
+
+  /** Abrir una configuración ya hecha (Electron: Archivo > Abrir configuración). Se muestra en el visor. */
+  @HostListener('window:wg-open-config', ['$event'])
+  onOpenConfigEvent(event: Event): void {
+    if (!this.schema) {
+      return;
+    }
+    const text = (event as CustomEvent<string>).detail;
+    try {
+      this.store.init(this.schema, JSON.parse(text));
+    } catch {
+      // El texto ya se validó al abrirlo; si algo falla, se deja la configuración actual.
+    }
+  }
+
+  /** Lo escrito en el campo de la barra superior: se guarda y se aplica al iframe. Vacío = plantilla. */
+  onPreviewUrlChange(value: string): void {
+    this.previewUrlValue = value.trim();
+    try {
+      if (this.previewUrlValue) {
+        localStorage.setItem(PREVIEW_URL_KEY, this.previewUrlValue);
+      } else {
+        localStorage.setItem(PREVIEW_URL_KEY, '');
+      }
+    } catch {
+      // Sin localStorage la URL sirve solo para esta sesión.
+    }
+    this.applyPreviewUrl(this.previewUrlValue);
+  }
+
+  private applyPreviewUrl(url: string): void {
+    // Sin esquema (p. ej. «localhost:4200») el iframe lo tomaría como ruta relativa y quedaría en blanco.
+    const full = url && !/^https?:\/\//i.test(url) ? `http://${url}` : url;
+    this.previewSafeUrl = full ? this.sanitizer.bypassSecurityTrustResourceUrl(full) : undefined;
+  }
+
+  private loadPreviewUrl(): string | undefined {
+    try {
+      return localStorage.getItem(PREVIEW_URL_KEY) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Recarga el iframe de la vista previa (p. ej. tras reescribir el JSON desde Electron). */
+  reloadPreview(): void {
+    const frame = this.previewFrame?.nativeElement;
+    if (frame) {
+      frame.src = frame.src; // asignar el mismo src vuelve a cargar la página
+    }
   }
 
   /** Contrae o despliega un panel: árbol (izquierda), edición (derecha) o JSON (centro, abajo). */

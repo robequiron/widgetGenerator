@@ -2,10 +2,10 @@
 //
 // La demo se sirve con el protocolo propio app://. Con file://, Chromium bloquea las peticiones a assets y no podría
 // leer los esquemas.
-const { app, BrowserWindow, Menu, dialog, net, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, session, shell } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { buildMenu } = require('./menu');
 const { LOADED_PREFIX, loadSchemaPath, saveSchemaPath, findSchemaProblem, resolveLoadedFile } = require('./schema-file');
 
 /** Demo compilada por `npm run electron:web`. */
@@ -19,6 +19,8 @@ const ICON_FILE = path.join(__dirname, 'icons', process.platform === 'win32' ? '
 let mainWindow = null;
 /** Esquema principal elegido con Archivo > Cargar, o null si se usa el de la aplicación. */
 let schemaPath = null;
+/** Fichero de configuración abierto con Archivo > Abrir configuración; los cambios se guardan ahí. */
+let configPath = null;
 
 // Tiene que registrarse antes de que la aplicación esté lista. Con estos permisos, app:// se comporta como https://:
 // rutas relativas, peticiones, portapapeles y localStorage, donde se guarda la configuración.
@@ -44,6 +46,29 @@ function serveDemo() {
       return new Response('No encontrado', { status: 404 });
     }
     return net.fetch(pathToFileURL(filePath).toString()).catch(() => new Response('No encontrado', { status: 404 }));
+  });
+}
+
+/** Keycloak (en desarrollo) no deja mostrar su login dentro de un iframe. Quitamos esas cabeceras solo en sus peticiones. */
+const KEYCLOAK_URLS = ['http://localhost:8080/*']; // ajusta al host y puerto de Keycloak
+
+function allowKeycloakInFrames() {
+  session.defaultSession.webRequest.onHeadersReceived({ urls: KEYCLOAK_URLS }, (details, callback) => {
+    const responseHeaders = { ...details.responseHeaders };
+    for (const name of Object.keys(responseHeaders)) {
+      const lower = name.toLowerCase();
+      if (lower === 'x-frame-options') {
+        delete responseHeaders[name];
+      } else if (lower === 'content-security-policy' || lower === 'content-security-policy-report-only') {
+        responseHeaders[name] = responseHeaders[name].map((value) =>
+          value
+            .split(';')
+            .filter((directive) => !directive.trim().toLowerCase().startsWith('frame-ancestors'))
+            .join(';'),
+        );
+      }
+    }
+    callback({ responseHeaders });
   });
 }
 
@@ -112,14 +137,54 @@ async function chooseSchema() {
   }
 }
 
-function updateMenu() {
-  Menu.setApplicationMenu(
-    buildMenu({
-      onLoad: chooseSchema,
-      onUseDefault: () => changeSchema(null),
-      isSchemaLoaded: schemaPath !== null,
-    }),
+/** Archivo > Abrir configuración: lee un JSON del disco y lo pasa al generador, que lo muestra en el visor. */
+async function openConfig() {
+  const options = {
+    title: 'Abrir configuración',
+    filters: [{ name: 'JSON', extensions: ['json'] }],
+    properties: ['openFile'],
+  };
+  const { canceled, filePaths } = await (mainWindow
+    ? dialog.showOpenDialog(mainWindow, options)
+    : dialog.showOpenDialog(options));
+  if (canceled || filePaths.length === 0) {
+    return;
+  }
+  const text = fs.readFileSync(filePaths[0], 'utf8');
+  try {
+    JSON.parse(text);
+  } catch (err) {
+    dialog.showErrorBox(`No se ha podido abrir «${path.basename(filePaths[0])}»`, `No es un JSON válido: ${err.message}`);
+    return;
+  }
+  configPath = filePaths[0];
+  mainWindow?.webContents.executeJavaScript(
+    `window.dispatchEvent(new CustomEvent('wg-open-config', { detail: ${JSON.stringify(text)} }))`,
   );
+}
+
+/** La página guarda cada cambio aquí: se escribe en el fichero abierto y se recarga la vista previa. */
+ipcMain.handle('wg:save-config', (_event, text) => {
+  if (!configPath) {
+    return false;
+  }
+  fs.writeFileSync(configPath, text, 'utf8');
+  // Si el proyecto de la vista previa lee el fichero al arrancar, se recarga; dejamos un momento para que lo recompile.
+  setTimeout(() => {
+    mainWindow?.webContents.executeJavaScript(
+      "(() => { const f = document.querySelector('.wg-preview-frame'); if (f) f.src = f.src; })()",
+    );
+  }, 800);
+  return true;
+});
+
+ipcMain.handle('wg:choose-schema', () => chooseSchema());
+ipcMain.handle('wg:use-default-schema', () => changeSchema(null));
+ipcMain.handle('wg:open-config', () => openConfig());
+
+/** La barra de menús está dentro de la ventana. La nativa solo queda con Edición en Mac, para copiar y pegar. */
+function updateMenu() {
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'editMenu' }]) : null);
 }
 
 function createWindow() {
@@ -134,6 +199,9 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Solo desarrollo: permite llamadas a otros orígenes (como el proyecto de localhost). No usar en producción.
+      webSecurity: false,
+      preload: path.join(__dirname, 'preload.js'),
     },
   });
 
@@ -161,6 +229,7 @@ app.whenReady().then(() => {
   }
   serveDemo();
   registerDownloads();
+  allowKeycloakInFrames();
   schemaPath = loadSchemaPath();
   updateMenu();
   createWindow();

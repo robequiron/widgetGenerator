@@ -6,3 +6,5 @@
 @use '../../styles/tree';
 @use '../../styles/editor';
 @use '../../styles/json';
+.wg-preview-frame { width: 100%; height: 100%; border: 0; display: block; }
+.wg-preview-url { width: 20rem; max-width: 35vw; padding: 0.25rem 0.5rem; font: inherit; font-size: 0.875rem; }
