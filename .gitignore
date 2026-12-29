@@ -7,3 +7,7 @@
 .idea
 *.log
 .DS_Store
+
+# Aplicación de escritorio: la demo compilada y los instaladores
+/electron/demo
+/release

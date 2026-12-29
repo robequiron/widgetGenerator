@@ -1,0 +1,63 @@
+{
+  "appId": "com.robequiron.widget-generator",
+  "productName": "Widget Generator",
+  "directories": {
+    "app": "electron",
+    "output": "release"
+  },
+  "artifactName": "widget-generator-${version}-${os}-${arch}.${ext}",
+  "publish": null,
+  "mac": {
+    "icon": "electron/icons/icon.icns",
+    "category": "public.app-category.developer-tools",
+    "target": [
+      {
+        "target": "dmg",
+        "arch": [
+          "x64",
+          "arm64"
+        ]
+      }
+    ],
+    "identity": "-",
+    "hardenedRuntime": false,
+    "timestamp": "none"
+  },
+  "win": {
+    "icon": "electron/icons/icon.ico",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      },
+      {
+        "target": "portable",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "signExecutable": false
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "artifactName": "widget-generator-${version}-win-setup.${ext}"
+  },
+  "files": [
+    "**/*",
+    "!**/node_modules/**"
+  ],
+  "dmg": {
+    "format": "ULFO"
+  },
+  "portable": {
+    "artifactName": "widget-generator-${version}-win-portable.${ext}"
+  },
+  "electronLanguages": [
+    "es",
+    "en"
+  ]
+}

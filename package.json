@@ -16,7 +16,11 @@
     "publish:fhirpath-evaluator:check": "ng build json-viewer && ng build fhirpath-evaluator && npm publish ./dist/fhirpath-evaluator --dry-run",
     "publish:fhirpath-evaluator": "ng build json-viewer && ng build fhirpath-evaluator && npm publish ./dist/fhirpath-evaluator",
     "publish:widget-config-generator:check": "ng build json-viewer && ng build widget-config-generator && npm publish ./dist/widget-config-generator --dry-run",
-    "publish:widget-config-generator": "ng build json-viewer && ng build widget-config-generator && npm publish ./dist/widget-config-generator"
+    "publish:widget-config-generator": "ng build json-viewer && ng build widget-config-generator && npm publish ./dist/widget-config-generator",
+    "electron:web": "ng build demo --base-href ./ --output-path electron/demo",
+    "electron:start": "npm run electron:web && node scripts/electron-start.js electron \"Widget Generator\" com.robequiron.widget-generator.dev",
+    "electron:dist": "npm run electron:web && electron-builder --mac --config electron-builder.json",
+    "electron:dist:win": "npm run electron:web && electron-builder --win --config electron-builder.json"
   },
   "engines": {
     "node": "^16.14.0 || ^18.10.0"
@@ -42,6 +46,8 @@
     "@angular-devkit/build-angular": "~15.1.0",
     "@angular/cli": "~15.1.0",
     "@angular/compiler-cli": "15.1.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "ng-packagr": "~15.1.0",
     "typescript": "~4.9.5"
   }

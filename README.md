@@ -24,6 +24,31 @@ npm run build        # compila la demo
 > así cualquier cambio en la librería se ve al momento con `npm start`. Para consumir la librería
 > empaquetada, cambia ese `paths` a `dist/widget-config-generator`.
 
+## Aplicación de escritorio
+
+La misma demo, como aplicación de Electron. No necesita conexión ni servidor.
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run electron:start` | Compila la demo y la abre en una ventana de escritorio |
+| `npm run electron:dist` | Crea los `.dmg` para Mac con Intel (`x64`) y con Apple Silicon (`arm64`); solo se puede hacer en un Mac |
+| `npm run electron:dist:win` | Crea el instalador y la versión portable para Windows (`x64`); también funciona desde un Mac |
+
+- Electron necesita **Node 22.12 o posterior**. La demo también se compila bien con Node 24, aunque Angular 15 avise de que no
+  es una versión compatible.
+- Los instaladores quedan en `release/`. La primera vez se descarga Electron.
+- Usa los esquemas de `projects/demo/src/assets/schemas/` que hay al compilar. Si cambias uno, ejecuta otra vez el comando.
+- La configuración se guarda sola en la aplicación, aparte de la del navegador. **Descargar** pregunta dónde guardar el JSON.
+- No está firmada con un certificado, así que al abrirla en otro ordenador Mac y Windows avisan de que el desarrollador no
+  es de confianza.
+
+El proceso principal está en `electron/main.js`, el menú en `electron/menu.js` y la configuración de los instaladores en
+`electron-builder.json`. El icono está en `electron/icons/`: `icon.icns` para Mac, `icon.ico` para Windows y `icon.png` para
+el Dock con `electron:start`. Se han sacado de los tres `.svg` de esa carpeta.
+
+En Mac, `electron:start` abre una copia de Electron con el nombre y el icono de la aplicación, para que el Dock no ponga
+«Electron». La hace `scripts/electron-start.js` y la guarda en `node_modules/.cache/electron-app`.
+
 ## Estructura
 
 ```
