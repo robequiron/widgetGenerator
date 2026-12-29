@@ -14,6 +14,7 @@ let nextId = 0;
  * - Las propiedades conocidas (`knownKeys`) se ofrecen como botones de añadido
  *   rápido y como sugerencias al escribir el nombre, y su valor usa el control
  *   de su tipo (interruptor para booleanos).
+ * - Las listas y los objetos (`nestedKeys`) no se editan aquí, sino en su propio nodo.
  */
 @Component({
   selector: 'wg-key-value-editor',
@@ -24,6 +25,8 @@ export class KeyValueEditorComponent implements OnChanges, OnDestroy {
   @Input() keyLabel = 'Propiedad';
   @Input() valueLabel = 'Valor';
   @Input() knownKeys: KnownKey[] = [];
+  /** Nombres que son listas u objetos: no se pueden usar en un par. */
+  @Input() nestedKeys: string[] = [];
   @Output() readonly valueChange = new EventEmitter<Record<string, unknown>>();
 
   rows = new FormArray<KvRow>([], { validators: uniqueKeysValidator });
@@ -33,6 +36,13 @@ export class KeyValueEditorComponent implements OnChanges, OnDestroy {
 
   get duplicateKeys(): string[] {
     return (this.rows.errors?.['duplicateKeys'] as string[] | undefined) ?? [];
+  }
+
+  /** Nombres escritos en un par que en realidad son listas u objetos. */
+  get misplacedKeys(): string[] {
+    return this.rows.controls
+      .map(row => row.controls.key.value.trim())
+      .filter(key => this.nestedKeys.includes(key));
   }
 
   /** Propiedades conocidas que todavía no se han añadido. */
@@ -76,6 +86,10 @@ export class KeyValueEditorComponent implements OnChanges, OnDestroy {
 
   isDuplicate(row: KvRow): boolean {
     return this.duplicateKeys.includes(row.controls.key.value.trim());
+  }
+
+  isMisplaced(row: KvRow): boolean {
+    return this.nestedKeys.includes(row.controls.key.value.trim());
   }
 
   isEmptyKey(row: KvRow): boolean {
@@ -130,7 +144,7 @@ export class KeyValueEditorComponent implements OnChanges, OnDestroy {
     const out: Record<string, unknown> = {};
     for (const row of this.rows.getRawValue()) {
       const key = row.key.trim();
-      if (key) {
+      if (key && !this.nestedKeys.includes(key)) {
         out[key] = this.toTyped(key, row.value);
       }
     }

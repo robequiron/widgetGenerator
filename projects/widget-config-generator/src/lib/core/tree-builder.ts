@@ -1,7 +1,7 @@
 import { JsonSchema } from '../models/schema.model';
 import { ConfigTreeNode, JsonPath, NodeKind } from '../models/tree.model';
 import { pathToKey, ROOT_KEY } from './json-path';
-import { choiceOptions, itemOptions, kindOf, labelOf, matchOption, orderedProperties, resolveSchema } from './schema-utils';
+import { childProperties, choiceOptions, itemOptions, kindOf, labelOf, matchOption, orderedProperties, resolveSchema } from './schema-utils';
 
 const DEFAULT_ICONS: Record<NodeKind, string> = {
   object: 'pi pi-folder',
@@ -80,8 +80,17 @@ function buildNode(
       );
     });
   } else if (kind === 'keyValue') {
-    const count = value && typeof value === 'object' ? Object.keys(value).length : 0;
-    node.label = `${label} (${count})`;
+    const record = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+    node.label = `${label} (${Object.keys(record).length})`;
+    // Las propiedades definidas que son listas u objetos no caben en un par: van como nodos.
+    for (const [key, prop] of childProperties(root, schema)) {
+      const childPath = [...path, key];
+      if (!hidden.has(pathToKey(childPath))) {
+        node.children.push(
+          buildNode(root, prop, record[key], childPath, labelOf(prop, key), false, hidden, choices)
+        );
+      }
+    }
   }
 
   node.leaf = node.children.length === 0 && kind !== 'array';

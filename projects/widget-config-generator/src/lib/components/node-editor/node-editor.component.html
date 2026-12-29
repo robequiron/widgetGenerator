@@ -115,7 +115,7 @@
             <option *ngFor="let k of existingTranslationKeys(f)" [value]="k"></option>
           </datalist>
 
-          <div class="wg-i18n__langs" *ngIf="translationKeyOf(f); else noKey">
+          <div class="wg-i18n__langs" *ngIf="translationKeyOf(f) && i18nLangs(f).length">
             <div
               class="wg-i18n__lang"
               *ngFor="let lang of i18nLangs(f)"
@@ -136,11 +136,9 @@
               Falta en: {{ missingLangs(f).join(', ') }}
             </small>
           </div>
-          <ng-template #noKey>
-            <small class="wg-hint" *ngIf="!i18nLangs(f).length">
-              No hay idiomas definidos en el esquema para «{{ f.schema['x-ui']?.i18nPath ?? 'i18n' }}».
-            </small>
-          </ng-template>
+          <small class="wg-hint" *ngIf="!i18nLangs(f).length">
+            No hay idiomas definidos en el esquema para «{{ f.schema['x-ui']?.i18nPath ?? 'i18n' }}».
+          </small>
         </div>
 
         <!-- Varios tipos (oneOf): selector y debajo el control de la opción elegida -->
@@ -274,22 +272,21 @@
     [keyLabel]="kvKeyLabel"
     [valueLabel]="kvValueLabel"
     [knownKeys]="kvKnown"
+    [nestedKeys]="kvNestedKeys"
     (valueChange)="onKvChange($event)"></wg-key-value-editor>
 
-  <!-- Hijos (secciones de un objeto o elementos de un array) -->
+  <!-- Hijos: objetos y listas de un objeto o de un mapa (sin título) o elementos de un array -->
   <section class="wg-children" *ngIf="kind === 'array' || ungroupedChildren.length">
-    <div class="wg-children__head">
-      <h3>{{ kind === 'array' ? 'Elementos' : 'Secciones' }}</h3>
-      <ng-container *ngIf="kind === 'array'">
-        <button
-          *ngFor="let option of node.data.addOptions"
-          pButton
-          type="button"
-          icon="pi pi-plus"
-          class="p-button-sm"
-          [label]="addLabel(option)"
-          (click)="add.emit({ node: node, option: option })"></button>
-      </ng-container>
+    <div class="wg-children__head" *ngIf="kind === 'array'">
+      <h3>Elementos</h3>
+      <button
+        *ngFor="let option of node.data.addOptions"
+        pButton
+        type="button"
+        icon="pi pi-plus"
+        class="p-button-sm"
+        [label]="addLabel(option)"
+        (click)="add.emit({ node: node, option: option })"></button>
     </div>
 
     <ul class="wg-children__list" *ngIf="ungroupedChildren.length">

@@ -52,7 +52,7 @@ projects/
 | `enum` | — | `p-dropdown` |
 | `const` | — | campo de solo lectura |
 | `object` con `properties` | nodo | campos simples + accesos a sus hijos |
-| `object` con `additionalProperties` (o `x-ui.widget: "keyValue"`) | nodo | editor de pares propiedad-valor |
+| `object` con `additionalProperties` (o `x-ui.control: "keyValue"`) | nodo | editor de pares propiedad-valor; las listas y los objetos de sus `properties` van debajo, cada uno con su formulario |
 | `array` | nodo con **+** | lista de elementos + botón añadir |
 | `array` con `items.oneOf` | **+** abre un menú con cada tipo | un botón por tipo |
 
@@ -67,7 +67,7 @@ Además, Ajv valida el JSON completo: los nodos con errores salen en rojo y el d
 | `icon` | icono de PrimeIcons (`"pi pi-table"`) |
 | `addLabel` | texto del botón «+» de un array |
 | `labelFrom` | propiedad(es) del elemento que se muestran como etiqueta (`["type", "fhirPath"]`) |
-| `widget` | `"keyValue"` o `"textarea"` |
+| `control` | control especial: `"keyValue"`, `"textarea"`, `"fhirpath"` o `"translationKey"` |
 | `keyLabel` / `valueLabel` | cabeceras del editor de pares |
 | `placeholder` | texto de ayuda del input |
 | `enumLabels` | etiquetas legibles para los valores de un enum |

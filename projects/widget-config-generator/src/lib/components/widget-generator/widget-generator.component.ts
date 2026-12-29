@@ -205,7 +205,8 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   onAdd({ node, option }: AddRequest): void {
     const path = node.data.path;
     const item = createDefault(this.store.schema, option.schema);
-    const index = (this.store.get<unknown[]>(path) ?? []).length;
+    const current = this.store.get(path);
+    const index = Array.isArray(current) ? current.length : 0;
     this.expandedKeys.add(node.key);
     this.selectedKey = pathToKey([...path, index]);
     this.store.addItem(path, item);

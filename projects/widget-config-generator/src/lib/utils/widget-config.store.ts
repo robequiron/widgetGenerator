@@ -84,7 +84,8 @@ export class WidgetConfigStore {
 
   /** Añade un elemento al array de la ruta y devuelve su índice. */
   addItem(path: JsonPath, item: unknown): number {
-    const items = [...(this.get<unknown[]>(path) ?? []), item];
+    const current = this.get(path);
+    const items = [...(Array.isArray(current) ? current : []), item];
     this.set(path, items);
     return items.length - 1;
   }

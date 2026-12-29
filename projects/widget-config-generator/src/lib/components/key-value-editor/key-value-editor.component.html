@@ -28,8 +28,8 @@
       [attr.list]="listId"
       [title]="knownFor(row)?.description ?? ''"
       [class.wg-kv__key--known]="!!knownFor(row)"
-      [class.ng-invalid]="isDuplicate(row) || isEmptyKey(row)"
-      [class.ng-dirty]="isDuplicate(row) || isEmptyKey(row)" />
+      [class.ng-invalid]="isDuplicate(row) || isEmptyKey(row) || isMisplaced(row)"
+      [class.ng-dirty]="isDuplicate(row) || isEmptyKey(row) || isMisplaced(row)" />
 
     <div *ngIf="isBoolean(row); else textValue" class="wg-kv__switch">
       <p-inputSwitch formControlName="value"></p-inputSwitch>
@@ -64,6 +64,10 @@
 
   <small class="p-error wg-kv__msg" *ngIf="duplicateKeys.length">
     Nombres repetidos: {{ duplicateKeys.join(', ') }}. No se guardan los cambios hasta corregirlo.
+  </small>
+
+  <small class="p-error wg-kv__msg" *ngIf="misplacedKeys.length">
+    No se puede rellenar como un par, porque es una lista o un objeto: {{ misplacedKeys.join(', ') }}. Quita la fila.
   </small>
 
   <button

@@ -25,9 +25,9 @@ export interface XUi {
    * - "fhirpath": expresión FHIRPath, con botón para abrir el evaluador
    * - "translationKey": clave de traducción vinculada a las traducciones (ver i18nPath)
    */
-  widget?: 'keyValue' | 'textarea' | 'fhirpath' | 'translationKey';
+  control?: 'keyValue' | 'textarea' | 'fhirpath' | 'translationKey';
   /**
-   * Solo con widget "translationKey": ruta (con puntos) del objeto de traducciones
+   * Solo con control "translationKey": ruta (con puntos) del objeto de traducciones
    * en el JSON, cuyas propiedades son los idiomas. Ej.: "i18n" → i18n.es, i18n.en.
    */
   i18nPath?: string;

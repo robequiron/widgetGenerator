@@ -10,6 +10,7 @@ import {
   fieldDefFor,
   fieldDefs,
   i18nLanguages,
+  kindOf,
   matchOption,
   primaryType,
   resolveSchema
@@ -74,6 +75,8 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
   kvValueLabel = 'Valor';
   /** Propiedades ya conocidas del mapa (las `properties` del esquema). */
   kvKnown: KnownKey[] = [];
+  /** Propiedades del mapa que son listas u objetos: no se editan como pares. */
+  kvNestedKeys: string[] = [];
 
   /**
    * Secciones abiertas o cerradas por el usuario, compartidas entre nodos del
@@ -83,7 +86,7 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
   private static readonly groupState = new Map<string, boolean>();
   /** Nombre del tipo de nodo, para recordar el estado de sus secciones. */
   private groupScope = '';
-  /** Propiedades objeto/array que están dentro de alguna sección (no salen en "Secciones"). */
+  /** Propiedades objeto/array que están dentro de alguna sección (no salen en la lista de hijos). */
   private groupedChildKeys = new Set<string>();
   /** Idiomas de i18n por ruta, para no recalcularlos en cada pintado. */
   private readonly langCache = new Map<string, I18nLanguage[]>();
@@ -225,7 +228,7 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
     return this.childByKey(field.key);
   }
 
-  // ---- Campos traducibles (widget "translationKey") ----
+  // ---- Campos traducibles (control "translationKey") ----
 
   /** Ruta de las traducciones en el JSON para un campo traducible. */
   private i18nPathOf(field: FieldDef): string[] {
@@ -297,7 +300,15 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
   }
 
   onKvChange(value: Record<string, unknown>): void {
-    this.store.set(this.node.data.path, value);
+    // Las listas y los objetos no están en los pares: se conservan los que ya hubiera.
+    const current = this.store.get<Record<string, unknown>>(this.node.data.path) ?? {};
+    const nested = Object.entries(current).filter(([, item]) => this.isContainer(item));
+    this.store.set(this.node.data.path, { ...value, ...Object.fromEntries(nested) });
+  }
+
+  /** Si un valor es una lista o un objeto. */
+  private isContainer(value: unknown): boolean {
+    return value !== null && typeof value === 'object';
   }
 
   private rebuild(): void {
@@ -320,22 +331,32 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
         this.fields = [{ ...fieldDefFor('value', schema, true), label: 'Valor' }];
         this.buildForm({ value: this.store.get(path) }, value => this.store.set(path, value['value'] ?? null));
         break;
-      case 'keyValue':
-        this.kvValue = { ...(this.store.get<Record<string, unknown>>(path) ?? {}) };
+      case 'keyValue': {
+        const entries = Object.entries(this.store.get<Record<string, unknown>>(path) ?? {});
+        const properties = Object.entries(schema.properties ?? {}).map(
+          ([key, prop]) => [key, resolveSchema(this.store.schema, prop)] as [string, JsonSchema]
+        );
+        this.kvValue = Object.fromEntries(entries.filter(([, item]) => !this.isContainer(item)));
+        this.kvNestedKeys = [
+          ...properties.filter(([, prop]) => kindOf(prop) !== 'primitive').map(([key]) => key),
+          ...entries.filter(([, item]) => this.isContainer(item)).map(([key]) => key)
+        ];
         this.kvKeyLabel = schema['x-ui']?.keyLabel ?? 'Propiedad';
         this.kvValueLabel = schema['x-ui']?.valueLabel ?? 'Valor';
-        // Inputs ya definidos: las `properties` del mapa, con su tipo.
-        this.kvKnown = Object.entries(schema.properties ?? {}).map(([key, prop]) => {
-          const p = resolveSchema(this.store.schema, prop);
-          const type = primaryType(p);
-          return {
-            key,
-            type: type === 'boolean' || type === 'number' || type === 'integer' ? type : 'string',
-            description: p.description,
-            options: p.enum?.map(String)
-          };
-        });
+        // Inputs ya definidos: las `properties` simples del mapa, con su tipo.
+        this.kvKnown = properties
+          .filter(([key]) => !this.kvNestedKeys.includes(key))
+          .map(([key, prop]) => {
+            const type = primaryType(prop);
+            return {
+              key,
+              type: type === 'boolean' || type === 'number' || type === 'integer' ? type : 'string',
+              description: prop.description,
+              options: prop.enum?.map(String)
+            };
+          });
         break;
+      }
       case 'array':
         break;
     }
@@ -407,7 +428,7 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
       .filter((child): child is ConfigTreeNode => !!child);
   }
 
-  /** Hijos que van en la lista "Secciones": todos menos los que están dentro de una sección. */
+  /** Hijos que van en la lista, debajo de los campos: todos menos los que están dentro de una sección. */
   get ungroupedChildren(): ConfigTreeNode[] {
     if (this.kind !== 'object' || !this.groupedChildKeys.size) {
       return this.node.children;

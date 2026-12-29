@@ -69,7 +69,7 @@ export function primaryType(schema: JsonSchema): JsonSchemaType | undefined {
 }
 
 export function kindOf(schema: JsonSchema): NodeKind {
-  if (schema['x-ui']?.widget === 'keyValue') {
+  if (schema['x-ui']?.control === 'keyValue') {
     return 'keyValue';
   }
   const type = primaryType(schema);
@@ -80,6 +80,11 @@ export function kindOf(schema: JsonSchema): NodeKind {
     return !schema.properties && schema.additionalProperties ? 'keyValue' : 'object';
   }
   return 'primitive';
+}
+
+/** Si el valor es un objeto con propiedades propias: un objeto o un mapa propiedad-valor. */
+function hasProperties(schema: JsonSchema): boolean {
+  return ['object', 'keyValue'].includes(kindOf(schema));
 }
 
 /**
@@ -210,11 +215,11 @@ export function fieldDefFor(key: string, schema: JsonSchema, required: boolean):
     control = 'integer';
   } else if (type === 'number') {
     control = 'number';
-  } else if (ui.widget === 'fhirpath') {
+  } else if (ui.control === 'fhirpath') {
     control = 'fhirpath';
-  } else if (ui.widget === 'translationKey') {
+  } else if (ui.control === 'translationKey') {
     control = 'translationKey';
-  } else if (ui.widget === 'textarea') {
+  } else if (ui.control === 'textarea') {
     control = 'textarea';
   } else {
     control = 'text';
@@ -313,11 +318,17 @@ export function orderBySchema(root: JsonSchema, schema: JsonSchema, value: unkno
     const options = itemOptions(root, s);
     return value.map(item => orderBySchema(root, matchOption(options, item), item));
   }
-  if (kind !== 'object' || value === null || typeof value !== 'object' || Array.isArray(value)) {
+  if (!hasProperties(s) || value === null || typeof value !== 'object' || Array.isArray(value)) {
     return value;
   }
   const record = value as Record<string, unknown>;
   const props = s.properties ?? {};
+  if (kind === 'keyValue') {
+    // Los pares se quedan en el orden en que se añadieron; solo se ordena lo que tienen dentro.
+    return Object.fromEntries(
+      Object.entries(record).map(([key, item]) => [key, props[key] ? orderBySchema(root, props[key], item) : item])
+    );
+  }
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(props)) {
     if (key in record) {
@@ -403,7 +414,7 @@ export function forbiddenKeys(root: JsonSchema, value: unknown): Set<string> {
         collectForbidden(root, branch, path, out);
       }
     }
-    if (kindOf(s) === 'object' && val && typeof val === 'object' && !Array.isArray(val)) {
+    if (hasProperties(s) && val && typeof val === 'object' && !Array.isArray(val)) {
       for (const [key, prop] of Object.entries(s.properties ?? {})) {
         if ((prop as unknown) !== false) {
           visit(prop, (val as Record<string, unknown>)[key], [...path, key]);
@@ -431,9 +442,11 @@ function collectObjectNodes(
   const found: { schema: JsonSchema; value: Record<string, unknown>; path: JsonPath }[] = [];
   const visit = (schema: JsonSchema, val: unknown, path: JsonPath): void => {
     const s = resolveSchema(root, schema);
-    if (kindOf(s) === 'object' && val && typeof val === 'object' && !Array.isArray(val)) {
+    if (hasProperties(s) && val && typeof val === 'object' && !Array.isArray(val)) {
       const record = val as Record<string, unknown>;
-      found.push({ schema: s, value: record, path });
+      if (kindOf(s) === 'object') {
+        found.push({ schema: s, value: record, path });
+      }
       for (const [key, prop] of Object.entries(s.properties ?? {})) {
         if ((prop as unknown) !== false) {
           visit(prop, record[key], [...path, key]);
@@ -565,7 +578,7 @@ export function conditionalRequiredKeys(root: JsonSchema, value: unknown): Set<s
         collectRequired(root, branch, path, out);
       }
     }
-    if (kindOf(s) === 'object' && val && typeof val === 'object' && !Array.isArray(val)) {
+    if (hasProperties(s) && val && typeof val === 'object' && !Array.isArray(val)) {
       for (const [key, prop] of Object.entries(s.properties ?? {})) {
         if ((prop as unknown) !== false) {
           visit(prop, (val as Record<string, unknown>)[key], [...path, key]);
