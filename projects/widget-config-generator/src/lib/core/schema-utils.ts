@@ -122,6 +122,40 @@ export function itemOptions(root: JsonSchema, arraySchema: JsonSchema): JsonSche
 }
 
 /**
+ * Esquema de los elementos de una lista de textos o números con valores preconfigurados, o null si no lo es:
+ *   { "type": "array", "items": { "type": "string", "examples": ["leer", "crear"] } }
+ * Con `enum` solo valen esos; con `examples` son sugerencias y se admiten otros. Se edita como un campo del
+ * formulario (autocompletado), no como un nodo del árbol.
+ */
+export function valueListItem(root: JsonSchema, schema: JsonSchema): JsonSchema | null {
+  if (kindOf(schema) !== 'array' || !schema.items) {
+    return null;
+  }
+  const item = resolveSchema(root, schema.items);
+  const isSimple = ['string', 'number', 'integer'].includes(primaryType(item) ?? '');
+  return isSimple && (item.enum?.length || exampleValues(item).length) ? item : null;
+}
+
+/** Valores de `examples`, si los hay. */
+function exampleValues(schema: JsonSchema): unknown[] {
+  return Array.isArray(schema['examples']) ? schema['examples'] : [];
+}
+
+/** Campo de una lista de valores: ofrece los preconfigurados, con las etiquetas de x-ui.enumLabels. */
+export function valueListFieldDef(key: string, schema: JsonSchema, itemSchema: JsonSchema, required: boolean): FieldDef {
+  const labels = { ...itemSchema['x-ui']?.enumLabels, ...schema['x-ui']?.enumLabels };
+  return {
+    ...fieldDefFor(key, schema, required),
+    control: 'valueList',
+    itemSchema,
+    options: (itemSchema.enum ?? exampleValues(itemSchema)).map(value => ({
+      value,
+      label: labels[String(value)] ?? String(value)
+    }))
+  };
+}
+
+/**
  * Elige la opción de un oneOf que corresponde a un valor:
  * 1. por tipo (un array va con la opción array; un objeto, con una opción objeto)
  * 2. entre objetos, comparando sus propiedades "const" (p. ej. "type": "text") con el valor
@@ -288,12 +322,16 @@ function choiceFieldDef(key: string, prop: JsonSchema, options: JsonSchema[], re
   };
 }
 
-/** Campos del formulario de un objeto: sus propiedades simples (no objetos, arrays ni mapas). */
+/** Campos del formulario de un objeto: sus propiedades simples y sus listas de valores (no objetos, otros arrays ni mapas). */
 export function fieldDefs(root: JsonSchema, objectSchema: JsonSchema): FieldDef[] {
   const required = objectSchema.required ?? [];
   return orderedProperties(root, objectSchema)
-    .filter(([, prop]) => kindOf(prop) === 'primitive')
+    .filter(([, prop]) => kindOf(prop) === 'primitive' || valueListItem(root, prop))
     .map(([key, prop]) => {
+      const listItem = valueListItem(root, prop);
+      if (listItem) {
+        return valueListFieldDef(key, prop, listItem, required.includes(key));
+      }
       const options = choiceOptions(root, prop);
       return options
         ? choiceFieldDef(key, prop, options, required.includes(key))
@@ -354,11 +392,26 @@ export function addButtonLabel(root: JsonSchema, arraySchema: JsonSchema, option
 }
 
 /**
+ * Esquema con el que se edita un valor. En una propiedad de varios tipos (oneOf), el de la opción que le corresponde:
+ * así también se aplican las reglas que tenga dentro.
+ */
+function schemaForValue(root: JsonSchema, schema: JsonSchema, value: unknown): JsonSchema {
+  const resolved = resolveSchema(root, schema);
+  const options = value !== null && typeof value === 'object' ? choiceOptions(root, resolved) : null;
+  return options ? matchOption(options, value) : resolved;
+}
+
+/**
  * ¿Cumple el valor la condición de un `if`? Se admiten las formas habituales:
- * `required` y, por propiedad, `const`, `enum` o un objeto con más condiciones.
+ * `required` y, por propiedad, `const`, `enum` o un objeto con más condiciones. También la contraria, con `not`.
  */
 export function matchesCondition(root: JsonSchema, condition: JsonSchema, value: unknown): boolean {
   const c = resolveSchema(root, condition);
+  const negated = c['not'];
+  if (negated && typeof negated === 'object') {
+    // Un objeto que aún no está en el JSON es un objeto sin ninguna propiedad.
+    return !matchesCondition(root, negated as JsonSchema, value ?? {});
+  }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return false;
   }
@@ -405,7 +458,7 @@ function collectForbidden(root: JsonSchema, schema: JsonSchema, path: JsonPath, 
 export function forbiddenKeys(root: JsonSchema, value: unknown): Set<string> {
   const out = new Set<string>();
   const visit = (schema: JsonSchema, val: unknown, path: JsonPath): void => {
-    const s = resolveSchema(root, schema);
+    const s = schemaForValue(root, schema, val);
     const rules = [s, ...(s.allOf ?? []).map(rule => resolveSchema(root, rule))];
     for (const rule of rules) {
       if (!rule.if) continue;
@@ -441,7 +494,7 @@ function collectObjectNodes(
 ): { schema: JsonSchema; value: Record<string, unknown>; path: JsonPath }[] {
   const found: { schema: JsonSchema; value: Record<string, unknown>; path: JsonPath }[] = [];
   const visit = (schema: JsonSchema, val: unknown, path: JsonPath): void => {
-    const s = resolveSchema(root, schema);
+    const s = schemaForValue(root, schema, val);
     if (hasProperties(s) && val && typeof val === 'object' && !Array.isArray(val)) {
       const record = val as Record<string, unknown>;
       if (kindOf(s) === 'object') {
@@ -569,7 +622,7 @@ function collectRequired(root: JsonSchema, schema: JsonSchema, path: JsonPath, o
 export function conditionalRequiredKeys(root: JsonSchema, value: unknown): Set<string> {
   const out = new Set<string>();
   const visit = (schema: JsonSchema, val: unknown, path: JsonPath): void => {
-    const s = resolveSchema(root, schema);
+    const s = schemaForValue(root, schema, val);
     const rules = [s, ...(s.allOf ?? []).map(rule => resolveSchema(root, rule))];
     for (const rule of rules) {
       if (!rule.if) continue;

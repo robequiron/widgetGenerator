@@ -69,6 +69,42 @@
   margin-left: 0.2rem;
 }
 
+// Lista de textos o números con autocompletado: los elegidos van en etiquetas que saltan de línea
+.wg-value-list.p-autocomplete {
+  width: 100%;
+
+  // El tema pone 1rem en .p-component: se usa la letra del formulario, como en los demás controles.
+  &.p-component,
+  .p-autocomplete-multiple-container.p-component {
+    font-size: 0.95em;
+  }
+
+  .p-autocomplete-multiple-container {
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    min-width: 0;
+    padding: 0.3rem 0.5rem;
+  }
+
+  .p-autocomplete-token {
+    margin: 0;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.95em;
+    word-break: break-word;
+  }
+
+  .p-autocomplete-input-token {
+    flex: 1 1 9rem;
+    padding: 0.1rem 0;
+
+    input {
+      width: 100%;
+      font-size: 1em;
+    }
+  }
+}
+
 // Secciones plegables del formulario (x-ui.group)
 .wg-group {
   border: $border;

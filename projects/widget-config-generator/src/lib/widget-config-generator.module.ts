@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
+import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -15,6 +16,7 @@ import { JsonViewerModule } from '@robequiron/json-viewer';
 import { ConfigTreeComponent } from './components/config-tree/config-tree.component';
 import { KeyValueEditorComponent } from './components/key-value-editor/key-value-editor.component';
 import { NodeEditorComponent } from './components/node-editor/node-editor.component';
+import { ValueListComponent } from './components/value-list/value-list.component';
 import { WidgetGeneratorComponent } from './components/widget-generator/widget-generator.component';
 
 @NgModule({
@@ -22,11 +24,13 @@ import { WidgetGeneratorComponent } from './components/widget-generator/widget-g
     WidgetGeneratorComponent,
     ConfigTreeComponent,
     NodeEditorComponent,
-    KeyValueEditorComponent
+    KeyValueEditorComponent,
+    ValueListComponent
   ],
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    AutoCompleteModule,
     ButtonModule,
     DropdownModule,
     InputNumberModule,

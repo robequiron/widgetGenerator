@@ -33,6 +33,15 @@
           placeholder="Selecciona…"
           appendTo="body"></p-dropdown>
 
+        <!-- Lista de textos o números: autocompletado con los valores preconfigurados -->
+        <wg-value-list
+          *ngSwitchCase="'valueList'"
+          [inputId]="fieldId(f)"
+          [options]="f.options ?? []"
+          [acceptsNew]="!f.itemSchema?.enum"
+          [itemType]="$any(f.itemSchema?.type)"
+          [formControlName]="f.key"></wg-value-list>
+
         <!-- Booleano con tres estados: true, false o sin definir (no aparece en el JSON) -->
         <div *ngSwitchCase="'boolean'" class="wg-bool">
           <p-inputSwitch [inputId]="fieldId(f)" [formControlName]="f.key"></p-inputSwitch>
@@ -276,8 +285,8 @@
     (valueChange)="onKvChange($event)"></wg-key-value-editor>
 
   <!-- Hijos: objetos y listas de un objeto o de un mapa (sin título) o elementos de un array -->
-  <section class="wg-children" *ngIf="kind === 'array' || ungroupedChildren.length">
-    <div class="wg-children__head" *ngIf="kind === 'array'">
+  <section class="wg-children" *ngIf="isNodeList || ungroupedChildren.length">
+    <div class="wg-children__head" *ngIf="isNodeList">
       <h3>Elementos</h3>
       <button
         *ngFor="let option of node.data.addOptions"
@@ -304,6 +313,6 @@
       </li>
     </ul>
 
-    <p class="wg-empty" *ngIf="kind === 'array' && !node.children.length">Todavía no hay elementos.</p>
+    <p class="wg-empty" *ngIf="isNodeList && !node.children.length">Todavía no hay elementos.</p>
   </section>
 </div>

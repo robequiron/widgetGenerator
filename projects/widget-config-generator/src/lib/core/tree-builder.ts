@@ -1,7 +1,17 @@
 import { JsonSchema } from '../models/schema.model';
 import { ConfigTreeNode, JsonPath, NodeKind } from '../models/tree.model';
 import { pathToKey, ROOT_KEY } from './json-path';
-import { childProperties, choiceOptions, itemOptions, kindOf, labelOf, matchOption, orderedProperties, resolveSchema } from './schema-utils';
+import {
+  childProperties,
+  choiceOptions,
+  itemOptions,
+  kindOf,
+  labelOf,
+  matchOption,
+  orderedProperties,
+  resolveSchema,
+  valueListItem
+} from './schema-utils';
 
 const DEFAULT_ICONS: Record<NodeKind, string> = {
   object: 'pi pi-folder',
@@ -61,6 +71,8 @@ function buildNode(
         );
       }
     }
+  } else if (kind === 'array' && valueListItem(root, schema)) {
+    node.label = `${label} (${Array.isArray(value) ? value.length : 0})`;
   } else if (kind === 'array') {
     const items = Array.isArray(value) ? value : [];
     const options = itemOptions(root, schema);
@@ -93,7 +105,7 @@ function buildNode(
     }
   }
 
-  node.leaf = node.children.length === 0 && kind !== 'array';
+  node.leaf = node.children.length === 0 && !node.data.addOptions.length;
   return node;
 }
 
@@ -108,6 +120,9 @@ function childSchemaOf(
   value: unknown,
   chosen: number | undefined
 ): JsonSchema | undefined {
+  if (valueListItem(root, prop)) {
+    return undefined; // se edita en el formulario de su objeto
+  }
   if (kindOf(prop) !== 'primitive') {
     return prop;
   }

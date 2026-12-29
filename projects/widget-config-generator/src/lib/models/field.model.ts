@@ -11,7 +11,8 @@ export type FieldControl =
   | 'boolean'
   | 'select'
   | 'const'
-  | 'choice';
+  | 'choice'
+  | 'valueList';
 
 /**
  * Una opción de un campo con varios tipos posibles (oneOf / anyOf en la propiedad),
@@ -47,6 +48,8 @@ export interface FieldDef {
   deprecated?: string;
   /** Solo en control 'choice': las opciones del oneOf/anyOf. */
   choices?: FieldChoice[];
+  /** Solo en control 'valueList': el esquema de cada elemento de la lista. */
+  itemSchema?: JsonSchema;
 }
 
 /** Petición para abrir el evaluador FHIRPath sobre un campo. */

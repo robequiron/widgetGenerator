@@ -13,7 +13,9 @@ import {
   kindOf,
   matchOption,
   primaryType,
-  resolveSchema
+  resolveSchema,
+  valueListFieldDef,
+  valueListItem
 } from '../../core/schema-utils';
 import { I18nLanguage } from '../../models/i18n.model';
 import { KnownKey } from '../../models/key-value.model';
@@ -114,6 +116,11 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
     return this.node.data.schema.description;
   }
 
+  /** Array cuyos elementos son nodos del árbol (no una lista de valores, que se edita en un campo). */
+  get isNodeList(): boolean {
+    return this.kind === 'array' && !this.fields.length;
+  }
+
   fieldId(field: FieldDef): string {
     return `wg-${this.nodeKey}-${field.key}`.replace(/[^a-zA-Z0-9_-]/g, '_');
   }
@@ -152,9 +159,15 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
       return null;
     }
     // Obligatorio solo por una regla condicional: el control no lleva Validators.required
-    const empty = control.value === null || control.value === undefined || control.value === '';
+    const items = Array.isArray(control.value) ? control.value : null;
+    const empty = control.value === null || control.value === undefined || control.value === '' || items?.length === 0;
     if (empty && field.control !== 'boolean' && this.isRequired(field)) {
       return 'Campo obligatorio';
+    }
+    if (items?.length) {
+      const { minItems, maxItems } = field.schema;
+      if (typeof minItems === 'number' && items.length < minItems) return `Mínimo ${minItems} elementos`;
+      if (typeof maxItems === 'number' && items.length > maxItems) return `Máximo ${maxItems} elementos`;
     }
     if (control.valid) {
       return null;
@@ -357,8 +370,15 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
           });
         break;
       }
-      case 'array':
+      case 'array': {
+        // Lista de valores que no está en un objeto (p. ej. en un mapa): el mismo campo, en su propio nodo.
+        const listItem = valueListItem(this.store.schema, schema);
+        if (listItem) {
+          this.fields = [{ ...valueListFieldDef('value', schema, listItem, false), label: 'Valores', description: undefined }];
+          this.buildForm({ value: this.store.get(path) }, value => this.store.set(path, value['value'] ?? []));
+        }
         break;
+      }
     }
     this.buildGroups(schema);
   }
@@ -452,7 +472,7 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
   filledCount(group: FieldGroup): number {
     return this.visibleFields(group).filter(field => {
       const value = this.form.get(field.key)?.value;
-      return value !== null && value !== undefined && value !== '' && value !== false;
+      return value !== null && value !== undefined && value !== '' && value !== false && !(Array.isArray(value) && !value.length);
     }).length;
   }
 

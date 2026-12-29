@@ -1,0 +1,24 @@
+<p-autoComplete
+  [formControl]="listControl"
+  [inputId]="inputId"
+  [multiple]="true"
+  [dropdown]="options.length > 0"
+  field="label"
+  dataKey="value"
+  [delay]="0"
+  [autoHighlight]="isTyping"
+  [suggestions]="suggestions"
+  [showEmptyMessage]="true"
+  [emptyMessage]="emptyMessage"
+  [placeholder]="acceptsNew ? 'Elige o escribe un valor' : 'Elige un valor'"
+  appendTo="body"
+  styleClass="wg-value-list"
+  dropdownAriaLabel="Ver los valores"
+  (completeMethod)="suggest($event.query)">
+  <ng-template pTemplate="item" let-suggestion>
+    <ng-container *ngIf="suggestion.isNew; else knownTpl">
+      <i class="pi pi-plus"></i> Añadir «{{ suggestion.label }}»
+    </ng-container>
+    <ng-template #knownTpl>{{ suggestion.label }}</ng-template>
+  </ng-template>
+</p-autoComplete>

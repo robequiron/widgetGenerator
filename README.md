@@ -85,10 +85,28 @@ projects/
 | `object` con `properties` | nodo | campos simples + accesos a sus hijos |
 | `object` con `additionalProperties` (o `x-ui.control: "keyValue"`) | nodo | editor de pares propiedad-valor; las listas y los objetos de sus `properties` van debajo, cada uno con su formulario |
 | `array` | nodo con **+** | lista de elementos + botón añadir |
+| `array` de textos o números con `enum` o `examples` en `items` | — | autocompletado para ir añadiendo valores (ver abajo) |
 | `array` con `items.oneOf` | **+** abre un menú con cada tipo | un botón por tipo |
 
 Validaciones que pasan al formulario: `required`, `minLength`, `maxLength`, `minimum`, `maximum`, `pattern`.
+
+Las reglas `if` / `then` / `else` (sueltas o en `allOf`) hacen obligatorias (`required`) u ocultan (`false`) otras propiedades del
+mismo objeto. La condición puede mirar el valor (`const`, `enum`), solo si la propiedad está puesta (`required`), o lo contrario (`not`).
+También se aplican dentro del objeto elegido en una propiedad de varios tipos (`oneOf`).
 Además, Ajv valida el JSON completo: los nodos con errores salen en rojo y el detalle está en «Ver JSON».
+
+### Listas con valores preconfigurados
+
+```json
+"permissions": { "type": "array", "items": { "type": "string", "examples": ["leer", "crear"] } }
+```
+
+La lista se edita en el formulario de su objeto. El desplegable ofrece los valores que faltan por añadir y se filtra al escribir.
+
+- Con `examples` son **sugerencias**: si escribes otro valor y pulsas **Enter**, también se añade.
+- Con `enum` solo se pueden elegir los de la lista.
+- `x-ui.enumLabels` pone un texto legible a cada valor. `minItems` y `maxItems` avisan debajo del campo.
+- Vale para `string`, `number` e `integer`. Un `array` sin `enum` ni `examples` sigue siendo un nodo del árbol.
 
 ### Palabra clave `x-ui` (solo interfaz, Ajv la ignora)
 
