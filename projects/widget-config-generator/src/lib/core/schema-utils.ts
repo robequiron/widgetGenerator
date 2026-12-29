@@ -392,13 +392,17 @@ export function addButtonLabel(root: JsonSchema, arraySchema: JsonSchema, option
 }
 
 /**
- * Esquema con el que se edita un valor. En una propiedad de varios tipos (oneOf), el de la opción que le corresponde:
- * así también se aplican las reglas que tenga dentro.
+ * Esquema con el que se edita un valor. En una propiedad de varios tipos (oneOf), el de la opción que le corresponde
+ * o, si está vacía, el de la elegida en el selector: así también se aplican las reglas que tenga dentro.
  */
-function schemaForValue(root: JsonSchema, schema: JsonSchema, value: unknown): JsonSchema {
+function schemaForValue(root: JsonSchema, schema: JsonSchema, value: unknown, chosen?: number): JsonSchema {
   const resolved = resolveSchema(root, schema);
-  const options = value !== null && typeof value === 'object' ? choiceOptions(root, resolved) : null;
-  return options ? matchOption(options, value) : resolved;
+  const options = choiceOptions(root, resolved);
+  if (!options) {
+    return resolved;
+  }
+  const isEmpty = value === undefined || value === null || value === '';
+  return (isEmpty ? options[chosen ?? -1] : matchOption(options, value)) ?? resolved;
 }
 
 /**
@@ -451,36 +455,52 @@ function collectForbidden(root: JsonSchema, schema: JsonSchema, path: JsonPath, 
 }
 
 /**
- * Propiedades prohibidas por las reglas condicionales del esquema
- * (if/then/else, sueltas o dentro de allOf) para el valor actual.
- * Ej.: si name es "oh-widget-wc-vital-signs" → { "#/config/columns" }.
+ * Recorre el valor junto a su esquema y avisa de la rama (`then` o `else`) que toca en cada regla condicional
+ * (if/then/else, suelta o dentro de allOf). Entra también en los objetos que aún no están en el JSON, porque el
+ * árbol y el formulario ya los muestran. `choices`: opción elegida en las propiedades de varios tipos sin valor.
  */
-export function forbiddenKeys(root: JsonSchema, value: unknown): Set<string> {
-  const out = new Set<string>();
-  const visit = (schema: JsonSchema, val: unknown, path: JsonPath): void => {
-    const s = schemaForValue(root, schema, val);
+function visitRules(
+  root: JsonSchema,
+  value: unknown,
+  choices: Map<string, number>,
+  onBranch: (branch: JsonSchema, path: JsonPath) => void
+): void {
+  // `missingProps`: propiedades sin valor por las que se ha pasado, para no dar vueltas en un esquema recursivo.
+  const visit = (schema: JsonSchema, val: unknown, path: JsonPath, missingProps: JsonSchema[]): void => {
+    const s = schemaForValue(root, schema, val, choices.get(pathToKey(path)));
     const rules = [s, ...(s.allOf ?? []).map(rule => resolveSchema(root, rule))];
     for (const rule of rules) {
       if (!rule.if) continue;
       const branch = matchesCondition(root, rule.if, val) ? rule.then : rule.else;
       if (branch) {
-        collectForbidden(root, branch, path, out);
+        onBranch(branch, path);
       }
     }
-    if (hasProperties(s) && val && typeof val === 'object' && !Array.isArray(val)) {
+    if (hasProperties(s) && !Array.isArray(val)) {
+      const record = (val && typeof val === 'object' ? val : {}) as Record<string, unknown>;
       for (const [key, prop] of Object.entries(s.properties ?? {})) {
-        if ((prop as unknown) !== false) {
-          visit(prop, (val as Record<string, unknown>)[key], [...path, key]);
+        const isMissing = record[key] === undefined || record[key] === null;
+        if ((prop as unknown) !== false && !(isMissing && missingProps.includes(prop))) {
+          visit(prop, record[key], [...path, key], isMissing ? [...missingProps, prop] : []);
         }
       }
     }
     // También dentro de los elementos de un array (p. ej. cada filtro de "filters")
     if (kindOf(s) === 'array' && Array.isArray(val)) {
       const options = itemOptions(root, s);
-      val.forEach((item, i) => visit(matchOption(options, item), item, [...path, i]));
+      val.forEach((item, i) => visit(matchOption(options, item), item, [...path, i], []));
     }
   };
-  visit(root, value, []);
+  visit(root, value, [], []);
+}
+
+/**
+ * Propiedades prohibidas por las reglas condicionales del esquema para el valor actual.
+ * Ej.: si name es "oh-widget-wc-vital-signs" → { "#/config/columns" }.
+ */
+export function forbiddenKeys(root: JsonSchema, value: unknown, choices = new Map<string, number>()): Set<string> {
+  const out = new Set<string>();
+  visitRules(root, value, choices, (branch, path) => collectForbidden(root, branch, path, out));
   return out;
 }
 
@@ -619,30 +639,12 @@ function collectRequired(root: JsonSchema, schema: JsonSchema, path: JsonPath, o
  * Ej.: un campo con type "NORMAL" → { "#/config/columns/0/columnField/0/fhirpath" }.
  * Las de `required` fijo no se incluyen: esas ya las conoce el formulario.
  */
-export function conditionalRequiredKeys(root: JsonSchema, value: unknown): Set<string> {
+export function conditionalRequiredKeys(
+  root: JsonSchema,
+  value: unknown,
+  choices = new Map<string, number>()
+): Set<string> {
   const out = new Set<string>();
-  const visit = (schema: JsonSchema, val: unknown, path: JsonPath): void => {
-    const s = schemaForValue(root, schema, val);
-    const rules = [s, ...(s.allOf ?? []).map(rule => resolveSchema(root, rule))];
-    for (const rule of rules) {
-      if (!rule.if) continue;
-      const branch = matchesCondition(root, rule.if, val) ? rule.then : rule.else;
-      if (branch) {
-        collectRequired(root, branch, path, out);
-      }
-    }
-    if (hasProperties(s) && val && typeof val === 'object' && !Array.isArray(val)) {
-      for (const [key, prop] of Object.entries(s.properties ?? {})) {
-        if ((prop as unknown) !== false) {
-          visit(prop, (val as Record<string, unknown>)[key], [...path, key]);
-        }
-      }
-    }
-    if (kindOf(s) === 'array' && Array.isArray(val)) {
-      const options = itemOptions(root, s);
-      val.forEach((item, i) => visit(matchOption(options, item), item, [...path, i]));
-    }
-  };
-  visit(root, value, []);
+  visitRules(root, value, choices, (branch, path) => collectRequired(root, branch, path, out));
   return out;
 }

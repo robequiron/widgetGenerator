@@ -308,9 +308,9 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   private rebuild(config: unknown): void {
     // Reglas condicionales del esquema (p. ej. vital-signs no admite columns):
     // lo prohibido se oculta del árbol y del formulario y no sale en el JSON.
-    const hidden = forbiddenKeys(this.store.schema, config);
+    const hidden = forbiddenKeys(this.store.schema, config, this.store.choices);
     this.store.hidden = hidden;
-    this.store.requiredByRule = conditionalRequiredKeys(this.store.schema, config);
+    this.store.requiredByRule = conditionalRequiredKeys(this.store.schema, config, this.store.choices);
     // Ajv valida con las propiedades virtuales: las reglas if/then pueden depender de ellas.
     const validated = removeKeys(config, hidden);
     const output = removeKeys(validated, virtualKeys(this.store.schema, validated));

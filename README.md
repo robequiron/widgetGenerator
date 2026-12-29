@@ -93,6 +93,7 @@ Validaciones que pasan al formulario: `required`, `minLength`, `maxLength`, `min
 Las reglas `if` / `then` / `else` (sueltas o en `allOf`) hacen obligatorias (`required`) u ocultan (`false`) otras propiedades del
 mismo objeto. La condición puede mirar el valor (`const`, `enum`), solo si la propiedad está puesta (`required`), o lo contrario (`not`).
 También se aplican dentro del objeto elegido en una propiedad de varios tipos (`oneOf`).
+Se aplican igual en los objetos que aún no están en el JSON, porque su formulario ya se ve.
 Además, Ajv valida el JSON completo: los nodos con errores salen en rojo y el detalle está en «Ver JSON».
 
 ### Listas con valores preconfigurados
