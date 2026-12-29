@@ -13,6 +13,13 @@ import {
  * el navegador con el esquema nuevo (sin recompilar).
  */
 const SCHEMA_URL = "assets/schemas/widget.schema.json";
+/** La configuración se recuerda en este navegador con esta clave. */
+const CONFIG_STORAGE_KEY = "widget-generator.config";
+/**
+ * Carpeta desde la que la aplicación de escritorio sirve el esquema elegido con Archivo > Cargar.
+ * Lo indica en la dirección: ?schema=cargado/mi.schema.json (ver electron/main.js).
+ */
+const LOADED_SCHEMA_FOLDER = "cargado/";
 
 /** Recurso de ejemplo para el evaluador FHIRPath. */
 const SAMPLE_RESOURCE_URL = "assets/fhir/patient-example.json";
@@ -27,7 +34,7 @@ const ENVIRONMENT_STORAGE_KEY = "widget-generator.fhirpath-environment";
     <wg-widget-generator
       *ngIf="schema; else loadingTpl"
       [schema]="schema"
-      storageKey="widget-generator.config"
+      [storageKey]="configStorageKey"
       (configChange)="onConfigChange($event)"
       (issuesChange)="issues = $event"
       (fhirPathEvaluate)="openEvaluator($event)"
@@ -82,6 +89,8 @@ const ENVIRONMENT_STORAGE_KEY = "widget-generator.fhirpath-environment";
 export class AppComponent {
   schema?: JsonSchema;
   error?: string;
+  /** Cada esquema cargado recuerda su propia configuración. */
+  configStorageKey = CONFIG_STORAGE_KEY;
 
   config: unknown;
   issues: ValidationIssue[] = [];
@@ -102,8 +111,12 @@ export class AppComponent {
     this.lastResource = this.loadSavedResource();
     // Carga el esquema principal y todos los ficheros a los que referencia
     // ("columns.schema.json#/..."), y los une en uno solo.
+    const loadedUrl = this.findLoadedSchemaUrl();
+    if (loadedUrl) {
+      this.configStorageKey = `${CONFIG_STORAGE_KEY}:${loadedUrl.slice(LOADED_SCHEMA_FOLDER.length)}`;
+    }
     loader
-      .load(SCHEMA_URL)
+      .load(loadedUrl ?? SCHEMA_URL)
       .then((schema) => (this.schema = schema))
       .catch(
         (err) =>
@@ -157,6 +170,12 @@ export class AppComponent {
     } catch {
       /* sin localStorage: no se recuerda */
     }
+  }
+
+  /** Esquema elegido en la aplicación de escritorio, o null si se usa el de assets. */
+  private findLoadedSchemaUrl(): string | null {
+    const url = new URLSearchParams(window.location.search).get("schema");
+    return url?.startsWith(LOADED_SCHEMA_FOLDER) ? url : null;
   }
 
   private loadSavedEnvironment(): Record<string, unknown> {

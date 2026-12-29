@@ -37,12 +37,18 @@ La misma demo, como aplicación de Electron. No necesita conexión ni servidor.
 - Electron necesita **Node 22.12 o posterior**. La demo también se compila bien con Node 24, aunque Angular 15 avise de que no
   es una versión compatible.
 - Los instaladores quedan en `release/`. La primera vez se descarga Electron.
-- Usa los esquemas de `projects/demo/src/assets/schemas/` que hay al compilar. Si cambias uno, ejecuta otra vez el comando.
+- **Archivo > Cargar…** (Ctrl/⌘ + O) abre el fichero principal del esquema, por ejemplo `widget.schema.json`. Los ficheros a
+  los que hace referencia se leen solos, pero tienen que estar en su misma carpeta o en una de dentro.
+- El fichero elegido se recuerda la próxima vez, y se lee del disco: si lo cambias, vuelve a cargarlo, sin compilar. Cada
+  esquema, por su nombre de fichero, recuerda su propia configuración.
+- **Archivo > Usar el esquema de la aplicación** vuelve al incluido: los de `projects/demo/src/assets/schemas/` que había al
+  compilar. Si cambias uno de esos, ejecuta otra vez el comando.
 - La configuración se guarda sola en la aplicación, aparte de la del navegador. **Descargar** pregunta dónde guardar el JSON.
 - No está firmada con un certificado, así que al abrirla en otro ordenador Mac y Windows avisan de que el desarrollador no
   es de confianza.
 
-El proceso principal está en `electron/main.js`, el menú en `electron/menu.js` y la configuración de los instaladores en
+El proceso principal está en `electron/main.js`, el menú en `electron/menu.js`, el
+esquema cargado en `electron/schema-file.js` y la configuración de los instaladores en
 `electron-builder.json`. El icono está en `electron/icons/`: `icon.icns` para Mac, `icon.ico` para Windows y `icon.png` para
 el Dock con `electron:start`. Se han sacado de los tres `.svg` de esa carpeta.
 

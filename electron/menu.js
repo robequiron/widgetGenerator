@@ -1,12 +1,20 @@
 // Menú de la aplicación, en la barra de menús del sistema.
 const { Menu } = require('electron');
 
-/** Crea el menú: Edición, Ver y Ventana, y Salir en Windows y Linux. */
-function buildMenu() {
+/** Crea el menú. `onLoad` abre un esquema principal; `onUseDefault` vuelve al de la aplicación. */
+function buildMenu({ onLoad, onUseDefault, isSchemaLoaded }) {
   const isMac = process.platform === 'darwin';
   const template = [
     ...(isMac ? [{ role: 'appMenu' }] : []),
-    ...(isMac ? [] : [{ label: 'Archivo', submenu: [{ label: 'Salir', role: 'quit' }] }]),
+    {
+      label: 'Archivo',
+      submenu: [
+        { label: 'Cargar…', accelerator: 'CmdOrCtrl+O', click: onLoad },
+        { label: 'Usar el esquema de la aplicación', enabled: isSchemaLoaded, click: onUseDefault },
+        { type: 'separator' },
+        isMac ? { label: 'Cerrar ventana', role: 'close' } : { label: 'Salir', role: 'quit' },
+      ],
+    },
     {
       label: 'Edición',
       submenu: [
