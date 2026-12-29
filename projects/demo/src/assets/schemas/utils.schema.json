@@ -5,7 +5,7 @@
       "type": "string",
       "description": "Expresión FHIR.",
       "x-ui": {
-        "widget": "fhirpath",
+        "control": "fhirpath",
         "placeholder": "Patient.name.given.first()"
       }
     },
@@ -21,7 +21,7 @@
       "type": "string",
       "description": "Clave de traducción. Su texto se obtiene de i18n.<idioma>.<clave>.",
       "x-ui": {
-        "widget": "translationKey",
+        "control": "translationKey",
         "i18nPath": "i18n",
         "placeholder": "label.delete"
       }
@@ -56,7 +56,7 @@
         "type": "string"
       },
       "x-ui": {
-        "widget": "keyValue",
+        "control": "keyValue",
         "keyLabel": "Propiedad",
         "valueLabel": "Valor"
       }
