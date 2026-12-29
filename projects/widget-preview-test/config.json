@@ -1,0 +1,19 @@
+{
+  "name": "widget-summary",
+  "visible": true,
+  "extraInputComponent": {
+    "headerActions": [
+      {
+        "identificador": "rfed"
+      }
+    ]
+  },
+  "config": {
+    "requestMethod": "GET",
+    "columns": [
+      {
+        "type": "icon"
+      }
+    ]
+  }
+}

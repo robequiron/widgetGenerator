@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Vista previa de prueba</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; color: #222; }
+    h1 { font-size: 1.2rem; margin: 0 0 12px; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 16px; }
+    th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+    th { background: #f2f2f2; }
+    pre { background: #f7f7f7; padding: 10px; font-size: 0.8rem; overflow: auto; }
+    .error { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1 id="title">Cargando…</h1>
+  <table>
+    <thead><tr><th>Componente</th><th>Visible</th><th>Método</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <h2 style="font-size:0.95rem">JSON leído de config.json</h2>
+  <pre id="raw"></pre>
+
+  <script>
+    // Lee config.json sin caché: al aplicar desde el generador y recargar, se ve el cambio.
+    async function render() {
+      try {
+        const res = await fetch('config.json?t=' + Date.now(), { cache: 'no-store' });
+        const config = await res.json();
+        document.getElementById('title').textContent = 'Widget: ' + (config.name ?? '(sin nombre)');
+        document.getElementById('rows').innerHTML =
+          `<tr><td>${config.name ?? '—'}</td><td>${config.visible ? 'sí' : 'no'}</td><td>${config.config?.requestMethod ?? '—'}</td></tr>`;
+        document.getElementById('raw').textContent = JSON.stringify(config, null, 2);
+      } catch (err) {
+        document.getElementById('title').innerHTML = `<span class="error">Error al leer config.json: ${err.message}</span>`;
+      }
+    }
+    render();
+  </script>
+</body>
+</html>
