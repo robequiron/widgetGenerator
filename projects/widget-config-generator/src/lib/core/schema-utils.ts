@@ -659,11 +659,37 @@ function keyPath(value: unknown, key: string): JsonPath {
   return path;
 }
 
+/**
+ * Propiedades por las que pasa una ruta con puntos, según el esquema. Un nombre puede llevar puntos: si la raíz tiene
+ * la propiedad "widgets.config.json", "widgets.config.json.i18n" son dos pasos, y no cuatro. null si no lleva a nada.
+ */
+function findSchemaSteps(root: JsonSchema, schema: JsonSchema, segments: string[]): string[] | null {
+  if (!segments.length) {
+    return [];
+  }
+  const properties = resolveSchema(root, schema).properties ?? {};
+  for (let length = 1; length <= segments.length; length++) {
+    const name = segments.slice(0, length).join('.');
+    const prop = Object.prototype.hasOwnProperty.call(properties, name) ? properties[name] : undefined;
+    const nextSteps = prop ? findSchemaSteps(root, prop, segments.slice(length)) : null;
+    if (nextSteps) {
+      return [name, ...nextSteps];
+    }
+  }
+  return null;
+}
+
+/** Ruta del objeto de traducciones en el JSON. Si no está en el esquema, cada punto separa un paso. */
+export function i18nPathSteps(root: JsonSchema, i18nPath: string): string[] {
+  const segments = i18nPath.split('.').filter(Boolean);
+  return findSchemaSteps(root, root, segments) ?? segments;
+}
+
 /** Idiomas disponibles: las propiedades del objeto de traducciones en el esquema. */
-export function i18nLanguages(root: JsonSchema, i18nPath: string): I18nLanguage[] {
+export function i18nLanguages(root: JsonSchema, steps: string[]): I18nLanguage[] {
   let schema: JsonSchema | undefined = resolveSchema(root, root);
-  for (const segment of i18nPath.split('.').filter(Boolean)) {
-    const prop: JsonSchema | undefined = schema?.properties?.[segment];
+  for (const step of steps) {
+    const prop: JsonSchema | undefined = schema?.properties?.[step];
     schema = prop ? resolveSchema(root, prop) : undefined;
   }
   return Object.entries(schema?.properties ?? {}).map(([code, prop]) => ({

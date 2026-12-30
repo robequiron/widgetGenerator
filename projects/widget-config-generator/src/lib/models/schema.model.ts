@@ -29,6 +29,7 @@ export interface XUi {
   /**
    * Solo con control "translationKey": ruta (con puntos) del objeto de traducciones
    * en el JSON, cuyas propiedades son los idiomas. Ej.: "i18n" → i18n.es, i18n.en.
+   * Los nombres de la ruta pueden llevar puntos: se buscan en el esquema.
    */
   i18nPath?: string;
   /** Etiquetas de las columnas del editor de pares. */

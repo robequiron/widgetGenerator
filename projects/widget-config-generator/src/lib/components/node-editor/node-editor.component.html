@@ -127,7 +127,7 @@
           <div class="wg-i18n__langs" *ngIf="translationKeyOf(f) && i18nLangs(f).length">
             <div
               class="wg-i18n__lang"
-              *ngFor="let lang of i18nLangs(f)"
+              *ngFor="let lang of i18nLangs(f); trackBy: trackLanguage"
               [class.wg-i18n__lang--missing]="!translationOf(f, lang.code)">
               <span class="wg-i18n__code" [title]="lang.label">{{ lang.code }}</span>
               <input

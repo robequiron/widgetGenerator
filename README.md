@@ -120,6 +120,7 @@ La lista se edita en el formulario de su objeto. El desplegable ofrece los valor
 | `addLabel` | texto del botón «+» de un array |
 | `labelFrom` | propiedad(es) del elemento que se muestran como etiqueta (`["type", "fhirPath"]`) |
 | `control` | control especial: `"keyValue"`, `"textarea"`, `"fhirpath"` o `"translationKey"` |
+| `i18nPath` | con `"translationKey"`, ruta con puntos hasta el objeto de los idiomas (`"config.i18n"`). Los nombres de la ruta pueden llevar puntos: se buscan en el esquema |
 | `keyLabel` / `valueLabel` | cabeceras del editor de pares |
 | `placeholder` | texto de ayuda del input |
 | `enumLabels` | etiquetas legibles para los valores de un enum |

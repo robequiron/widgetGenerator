@@ -10,6 +10,7 @@ import {
   fieldDefFor,
   fieldDefs,
   i18nLanguages,
+  i18nPathSteps,
   kindOf,
   matchOption,
   primaryType,
@@ -90,8 +91,8 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
   private groupScope = '';
   /** Propiedades objeto/array que están dentro de alguna sección (no salen en la lista de hijos). */
   private groupedChildKeys = new Set<string>();
-  /** Idiomas de i18n por ruta, para no recalcularlos en cada pintado. */
-  private readonly langCache = new Map<string, I18nLanguage[]>();
+  /** Pasos e idiomas de i18n por ruta, para no recalcularlos en cada pintado. */
+  private readonly i18nCache = new Map<string, { steps: string[]; languages: I18nLanguage[] }>();
   private sub?: Subscription;
 
   constructor(private readonly store: WidgetConfigStore) {}
@@ -245,17 +246,36 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
 
   /** Ruta de las traducciones en el JSON para un campo traducible. */
   private i18nPathOf(field: FieldDef): string[] {
-    return (field.schema['x-ui']?.i18nPath ?? 'i18n').split('.').filter(Boolean);
+    return this.readI18n(field).steps;
   }
 
+  /** Idiomas de un campo traducible. */
   i18nLangs(field: FieldDef): I18nLanguage[] {
-    const key = this.i18nPathOf(field).join('.');
-    let langs = this.langCache.get(key);
-    if (!langs) {
-      langs = i18nLanguages(this.store.schema, key);
-      this.langCache.set(key, langs);
+    const { steps, languages } = this.readI18n(field);
+    if (languages.length) {
+      return languages;
     }
-    return langs;
+    // El esquema no dice cuáles son (admite cualquiera): se usan los que ya hay en el JSON.
+    const translations = this.store.get<Record<string, unknown>>(steps) ?? {};
+    return Object.keys(translations)
+      .filter(code => translations[code] !== null && typeof translations[code] === 'object')
+      .map(code => ({ code, label: code }));
+  }
+
+  private readI18n(field: FieldDef): { steps: string[]; languages: I18nLanguage[] } {
+    const i18nPath = field.schema['x-ui']?.i18nPath ?? 'i18n';
+    let i18n = this.i18nCache.get(i18nPath);
+    if (!i18n) {
+      const steps = i18nPathSteps(this.store.schema, i18nPath);
+      i18n = { steps, languages: i18nLanguages(this.store.schema, steps) };
+      this.i18nCache.set(i18nPath, i18n);
+    }
+    return i18n;
+  }
+
+  /** Mantiene el campo de cada idioma mientras se escribe en él. */
+  trackLanguage(_index: number, language: I18nLanguage): string {
+    return language.code;
   }
 
   /** Clave escrita ahora en el campo. */
