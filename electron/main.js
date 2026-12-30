@@ -6,6 +6,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, session, shell
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { buildMenu } = require('./menu');
 const {
   LOADED_PREFIX,
   loadSchemaPath,
@@ -200,6 +201,19 @@ ipcMain.handle('wg:open-config', () => openConfig());
 
 /** La barra de menús está dentro de la ventana. La nativa solo queda con Edición en Mac, para copiar y pegar. */
 function updateMenu() {
+  // En desarrollo, el menú completo de menu.js (con Ver > Herramientas de desarrollo). La aplicación instalada no cambia.
+  if (!app.isPackaged) {
+    Menu.setApplicationMenu(
+      buildMenu({
+        onLoad: () => chooseSchema(),
+        onUseDefault: () => changeSchema(null),
+        onOpenConfig: () => openConfig(),
+        isSchemaLoaded: Boolean(schemaPath),
+        runInPage: (script) => mainWindow?.webContents.executeJavaScript(script),
+      }),
+    );
+    return;
+  }
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'editMenu' }]) : null);
 }
 
