@@ -6,6 +6,7 @@
     "ng": "ng",
     "start": "ng serve demo",
     "build": "ng build demo",
+    "test": "node scripts/test-match-option.js",
     "build:lib": "ng build fhirpath-evaluator && ng build widget-config-generator",
     "watch:lib": "ng build widget-config-generator --watch --configuration development",
     "build:fhirpath-evaluator": "ng build fhirpath-evaluator",

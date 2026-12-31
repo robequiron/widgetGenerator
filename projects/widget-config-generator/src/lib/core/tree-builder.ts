@@ -131,7 +131,7 @@ function childSchemaOf(
     return undefined;
   }
   const empty = value === undefined || value === null || value === '';
-  const option = empty ? (chosen !== undefined ? options[chosen] : undefined) : matchOption(options, value);
+  const option = empty ? (chosen !== undefined ? options[chosen] : undefined) : matchOption(options, value, chosen);
   return option && kindOf(option) !== 'primitive' ? option : undefined;
 }
 

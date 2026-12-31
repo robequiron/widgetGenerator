@@ -211,8 +211,10 @@ export function valueListFieldDef(key: string, schema: JsonSchema, itemSchema: J
  * Elige la opción de un oneOf que corresponde a un valor:
  * 1. por tipo (un array va con la opción array; un objeto, con una opción objeto)
  * 2. entre objetos, comparando sus propiedades "const" (p. ej. "type": "text") con el valor
+ * 3. si ninguna las tiene, la que conoce más propiedades del valor
+ * Si varias encajan igual, vale la elegida en el selector (`chosen`, su posición) o, si no, la primera.
  */
-export function matchOption(options: JsonSchema[], value: unknown): JsonSchema {
+export function matchOption(options: JsonSchema[], value: unknown, chosen?: number): JsonSchema {
   if (options.length <= 1) {
     return options[0];
   }
@@ -232,20 +234,17 @@ export function matchOption(options: JsonSchema[], value: unknown): JsonSchema {
   if (candidates.length === 1) {
     return candidates[0];
   }
+  const chosenOption = candidates.find(option => option === options[chosen ?? -1]);
   if (valueKind === 'primitive') {
+    if (chosenOption && acceptsPrimitive(chosenOption, value)) return chosenOption;
     // Entre valores simples: primero la opción cuyo enum/const lo contiene,
     // después la de su mismo tipo (texto, booleano, número).
     const byEnum = candidates.find(o => ('const' in o && o.const === value) || o.enum?.includes(value));
     if (byEnum) return byEnum;
-    const jsType = typeof value;
-    const byType = candidates.find(o => {
-      const t = primaryType(o);
-      return t === jsType || (jsType === 'number' && t === 'integer');
-    });
-    return byType ?? candidates[0];
+    return candidates.find(option => hasTypeOf(option, value)) ?? candidates[0];
   }
   if (valueKind !== 'object') {
-    return candidates[0];
+    return chosenOption ?? candidates[0];
   }
   const record = value as Record<string, unknown>;
   const match = candidates.find(option => {
@@ -254,7 +253,36 @@ export function matchOption(options: JsonSchema[], value: unknown): JsonSchema {
     );
     return consts.length > 0 && consts.every(([k, p]) => record[k] === p.const);
   });
-  return match ?? candidates[0];
+  if (match) {
+    return match;
+  }
+  const unknownCounts = candidates.map(option => countUnknownKeys(option, record));
+  const fewestUnknown = Math.min(...unknownCounts);
+  const bestOptions = candidates.filter((_option, position) => unknownCounts[position] === fewestUnknown);
+  return bestOptions.find(option => option === chosenOption) ?? bestOptions[0];
+}
+
+/** Si un valor simple es del tipo de la opción. */
+function hasTypeOf(option: JsonSchema, value: unknown): boolean {
+  const type = primaryType(option);
+  return type === typeof value || (typeof value === 'number' && type === 'integer');
+}
+
+/** Si un valor simple puede ser de la opción: es uno de los suyos o, si no los limita, de su tipo. */
+function acceptsPrimitive(option: JsonSchema, value: unknown): boolean {
+  if ('const' in option) {
+    return option.const === value;
+  }
+  return option.enum ? option.enum.includes(value) : hasTypeOf(option, value);
+}
+
+/** Cuántas propiedades del valor no están en la opción. Un mapa propiedad-valor las admite todas. */
+function countUnknownKeys(option: JsonSchema, record: Record<string, unknown>): number {
+  if (kindOf(option) === 'keyValue') {
+    return 0;
+  }
+  const properties = option.properties ?? {};
+  return Object.keys(record).filter(key => !(key in properties) || isForbidden(properties[key])).length;
 }
 
 /** Valor inicial de un nodo: const > default > estructura vacía. */
@@ -454,7 +482,7 @@ function schemaForValue(root: JsonSchema, schema: JsonSchema, value: unknown, ch
     return resolved;
   }
   const isEmpty = value === undefined || value === null || value === '';
-  return (isEmpty ? options[chosen ?? -1] : matchOption(options, value)) ?? resolved;
+  return (isEmpty ? options[chosen ?? -1] : matchOption(options, value, chosen)) ?? resolved;
 }
 
 /**

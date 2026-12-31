@@ -200,17 +200,18 @@ export class NodeEditorComponent implements OnChanges, OnDestroy {
   }
 
   /**
-   * Opción activa: la que corresponde al valor actual; si el campo está vacío,
+   * Opción activa: la que corresponde al valor actual; si el campo está vacío o encaja en varias,
    * la última elegida en el selector (-1 si ninguna: la propiedad no está en el JSON).
    */
   choiceIndex(field: FieldDef): number {
     const choices = field.choices ?? [];
     const value = this.form.get(field.key)?.value;
+    const chosen = this.store.choices.get(this.choiceKey(field));
     if (value !== null && value !== undefined && value !== '') {
-      const option = matchOption(choices.map(c => c.schema), value);
-      return choices.findIndex(c => c.schema === option);
+      const option = matchOption(choices.map(choice => choice.schema), value, chosen);
+      return choices.findIndex(choice => choice.schema === option);
     }
-    return this.store.choices.get(this.choiceKey(field)) ?? -1;
+    return chosen ?? -1;
   }
 
   activeChoice(field: FieldDef): FieldChoice | undefined {

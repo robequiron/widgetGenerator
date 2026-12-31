@@ -31,6 +31,7 @@ export class WidgetConfigStore {
    * Opción elegida en los campos con varios tipos (oneOf), por clave ("#/config/operator").
    * Hace falta mientras el valor está vacío: p. ej. al elegir "Objeto", el {} vacío no
    * aparece en el JSON, pero el nodo del árbol sí debe aparecer para rellenarlo.
+   * También decide cuando el valor encaja en varias opciones.
    */
   readonly choices = new Map<string, number>();
 

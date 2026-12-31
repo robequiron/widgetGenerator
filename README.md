@@ -18,6 +18,7 @@ Otros comandos:
 ```bash
 npm run build:lib    # empaqueta la librería en dist/widget-config-generator
 npm run build        # compila la demo
+npm test             # comprueba qué opción de un oneOf corresponde a cada valor
 ```
 
 > En desarrollo, la demo importa la librería **desde el código fuente** (`paths` en `tsconfig.json`),
@@ -91,6 +92,9 @@ projects/
 Validaciones que pasan al formulario: `required`, `minLength`, `maxLength`, `minimum`, `maximum`, `pattern`.
 
 Un `allOf` con varias partes, por ejemplo dos `$ref`, se edita como un solo objeto con las propiedades de todas.
+
+En una propiedad de varios tipos (`oneOf`), el valor va con la opción de su tipo. Entre varios objetos, con la que tiene sus mismos
+`const` o, si no, con la que conoce más de sus propiedades. Si encaja igual en varias, vale la elegida en el selector.
 
 Las reglas `if` / `then` / `else` (sueltas o en `allOf`) hacen obligatorias (`required`) u ocultan (`false`) otras propiedades del
 mismo objeto. La condición puede mirar el valor (`const`, `enum`), solo si la propiedad está puesta (`required`), o lo contrario (`not`).
