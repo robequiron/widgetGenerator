@@ -1,0 +1,34 @@
+<ng-template #richText let-text>
+  <ng-container *ngFor="let part of text | boldText">
+    <strong *ngIf="part.isBold; else plainText">{{ part.text }}</strong>
+    <ng-template #plainText>{{ part.text }}</ng-template>
+  </ng-container>
+</ng-template>
+
+<nav aria-label="Secciones de la ayuda">
+  <button
+    type="button"
+    *ngFor="let section of sections"
+    [class.selected]="section === selectedSection"
+    [attr.aria-current]="section === selectedSection ? 'true' : null"
+    (click)="selectSection(section)"
+  >{{ section.title }}</button>
+</nav>
+
+<article #content tabindex="0">
+  <h2>{{ selectedSection.title }}</h2>
+  <section *ngFor="let block of selectedSection.blocks">
+    <h3 *ngIf="block.heading">{{ block.heading }}</h3>
+    <p *ngIf="block.text"><ng-container *ngTemplateOutlet="richText; context: { $implicit: block.text }"></ng-container></p>
+    <ol *ngIf="block.steps">
+      <li *ngFor="let step of block.steps">
+        <ng-container *ngTemplateOutlet="richText; context: { $implicit: step }"></ng-container>
+      </li>
+    </ol>
+    <ul *ngIf="block.notes">
+      <li *ngFor="let note of block.notes">
+        <ng-container *ngTemplateOutlet="richText; context: { $implicit: note }"></ng-container>
+      </li>
+    </ul>
+  </section>
+</article>

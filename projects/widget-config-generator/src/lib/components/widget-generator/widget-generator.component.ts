@@ -31,6 +31,7 @@ const PREVIEW_URL_KEY = 'wg.previewUrl';
 
 /**
  * Generador completo: barra superior, árbol (izquierda), JSON (centro) y edición (derecha).
+ * La barra admite contenido de la aplicación al principio (wgToolbarStart) y al final (wgToolbarEnd).
  * Todo se deriva del esquema JSON que recibe por @Input.
  */
 @Component({
@@ -44,7 +45,10 @@ export class WidgetGeneratorComponent implements OnChanges, OnInit, OnDestroy {
   @Input() schema!: JsonSchema;
   /** JSON de partida (p. ej. una configuración existente). Si no se pasa, se crea con los valores por defecto. */
   @Input() initialConfig?: unknown;
+  /** Título de la barra superior. Vacío = no se muestra. */
   @Input() title = 'Generador de widgets';
+  /** Muestra el botón Nueva. Con false, la aplicación lo ofrece por su cuenta (p. ej. en un menú) llamando a newConfig(). */
+  @Input() showNew = true;
   /**
    * Clave de localStorage donde se guarda la configuración en cada cambio.
    * Al abrir el generador se recupera de ahí (salvo que se pase initialConfig).

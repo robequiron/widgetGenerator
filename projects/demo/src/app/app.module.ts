@@ -6,10 +6,12 @@ import { DialogModule } from 'primeng/dialog';
 import { FHIRPATH_ENGINE, FhirPathEvaluatorModule } from '@robequiron/fhirpath-evaluator';
 import { WidgetConfigGeneratorModule } from '@robequiron/widget-config-generator';
 import { AppComponent } from './app.component';
+import { BoldTextPipe } from './help-manual/bold-text.pipe';
+import { HelpManualComponent } from './help-manual/help-manual.component';
 import { FhirpathJsEngine } from './fhirpath/fhirpath-js.engine';
 
 @NgModule({
-  declarations: [AppComponent],
+  declarations: [AppComponent, HelpManualComponent, BoldTextPipe],
   imports: [
     BrowserModule,
     BrowserAnimationsModule,

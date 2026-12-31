@@ -1,0 +1,87 @@
+:host {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  height: 100%;
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 8px;
+  overflow: auto;
+  background: var(--surface-ground);
+  border-right: 1px solid var(--surface-border);
+
+  button {
+    padding: 7px 10px;
+    font: inherit;
+    text-align: left;
+    color: var(--text-color-secondary);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+
+    &:hover {
+      background: var(--surface-hover);
+    }
+
+    &.selected {
+      font-weight: 600;
+      color: var(--primary-color);
+      background: var(--highlight-bg);
+    }
+  }
+}
+
+article {
+  padding: 16px 24px 24px;
+  overflow: auto;
+  line-height: 1.55;
+  color: var(--text-color);
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  color: var(--text-color);
+}
+
+h3 {
+  margin: 20px 0 6px;
+  font-size: 14px;
+  color: var(--text-color);
+}
+
+p {
+  margin: 0 0 10px;
+}
+
+ol,
+ul {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+li {
+  margin-bottom: 4px;
+}
+
+// En una ventana estrecha, el índice pasa arriba.
+@media (max-width: 640px) {
+  :host {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  nav {
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid var(--surface-border);
+
+    button {
+      flex: none;
+    }
+  }
+}

@@ -25,6 +25,30 @@ npm test             # comprueba qué opción de un oneOf corresponde a cada val
 > así cualquier cambio en la librería se ve al momento con `npm start`. Para consumir la librería
 > empaquetada, cambia ese `paths` a `dist/widget-config-generator`.
 
+## Barra de arriba
+
+Los menús y los controles van en una sola línea. Si la ventana es estrecha, lo que no cabe pasa a la siguiente.
+
+| Menú | Opciones |
+| --- | --- |
+| **Archivo** | **Nueva configuración** (pregunta antes, porque se pierde la actual). En la aplicación de escritorio, también **Abrir configuración…**, **Guardar y recargar**, **Cargar esquema…** y **Usar el esquema de la aplicación** |
+| **Ver** | **Modo oscuro**, que se recuerda para la próxima vez, y **Recargar vista previa** |
+| **Ayuda** | **Ayuda general**, con el manual del programa, y **Acerca de**, con la versión y el autor |
+
+A su derecha están **Aplicar** (solo en la aplicación de escritorio), la dirección de la vista previa, la hora del último
+guardado, si la configuración es válida y, en la aplicación de escritorio, el esquema y la configuración abiertos.
+
+- **Aplicar** (Ctrl/⌘ + S) escribe la configuración en el fichero abierto con **Archivo > Abrir configuración…** y recarga la
+  vista previa. Si no hay ninguno abierto, no guarda nada.
+- El modo oscuro cambia el tema de PrimeNG (`lara-light-blue` o `lara-dark-blue`). La vista previa no cambia: sus colores son
+  los de la aplicación que pinta el widget.
+- El texto de la ayuda está en `projects/demo/src/app/help-manual/help-sections.ts`. La versión de **Acerca de** es la de
+  `electron/package.json`.
+
+En la librería, `wg-widget-generator` admite contenido propio en su barra con `wgToolbarStart` (al principio) y
+`wgToolbarEnd` (al final). Con `title=""` no se muestra el título y con `[showNew]="false"` se quita el botón **Nueva**; la
+aplicación puede ofrecerlo por su cuenta con el método `newConfig()`.
+
 ## Aplicación de escritorio
 
 La misma demo, como aplicación de Electron. No necesita conexión ni servidor.
@@ -38,7 +62,7 @@ La misma demo, como aplicación de Electron. No necesita conexión ni servidor.
 - Electron necesita **Node 22.12 o posterior**. La demo también se compila bien con Node 24, aunque Angular 15 avise de que no
   es una versión compatible.
 - Los instaladores quedan en `release/`. La primera vez se descarga Electron.
-- **Archivo > Cargar…** (Ctrl/⌘ + O) abre el fichero principal del esquema, por ejemplo `widget.schema.json`. Los ficheros a
+- **Archivo > Cargar esquema…** abre el fichero principal del esquema, por ejemplo `widget.schema.json`. Los ficheros a
   los que hace referencia se leen solos, pero tienen que estar en su misma carpeta o en una de dentro.
 - El fichero elegido se recuerda la próxima vez, y se lee del disco: si lo cambias, vuelve a cargarlo, sin compilar. Cada
   esquema, por su nombre de fichero, recuerda su propia configuración.

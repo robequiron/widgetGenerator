@@ -1,6 +1,9 @@
 import { HttpClient } from "@angular/common/http";
 import { Component, HostListener, ViewChild } from "@angular/core";
+import desktopPackage from "../../../../electron/package.json";
 import { DemoMenu, DemoMenuItem } from "./models/demo-menu.model";
+import "./models/desktop-bridge.model";
+import { applyTheme, loadDarkMode, saveDarkMode } from "./theme.utils";
 import {
   FhirPathEvaluateRequest,
   JsonSchema,
@@ -23,19 +26,8 @@ const CONFIG_STORAGE_KEY = "widget-generator.config";
  */
 const LOADED_SCHEMA_FOLDER = "cargado/";
 
-declare global {
-  interface Window {
-    /** Solo existe en la aplicación de escritorio (preload.js). */
-    wgElectron?: {
-      saveConfig(text: string): Promise<boolean>;
-      chooseSchema(): Promise<void>;
-      useDefaultSchema(): Promise<void>;
-      openConfig(): Promise<void>;
-      schemaPath(): Promise<string | null>;
-      configPath(): Promise<string | null>;
-    };
-  }
-}
+/** Autor que sale en Ayuda > Acerca de. */
+const AUTHOR = "Roberto Guerra";
 
 /** Recurso de ejemplo para el evaluador FHIRPath. */
 const SAMPLE_RESOURCE_URL = "assets/fhir/patient-example.json";
@@ -47,33 +39,6 @@ const ENVIRONMENT_STORAGE_KEY = "widget-generator.fhirpath-environment";
 @Component({
   selector: "app-root",
   template: `
-    <nav class="menubar app-menubar" *ngIf="menus.length" (click)="$event.stopPropagation()">
-      <div class="menubar__menu" *ngFor="let menu of menus; trackBy: trackMenu">
-        <button
-          type="button"
-          class="menubar__title"
-          [class.menubar__title--open]="openMenu === menu.label"
-          (click)="toggleMenu(menu.label)"
-          (mouseenter)="hoverMenu(menu.label)"
-        >
-          {{ menu.label }}
-        </button>
-        <div class="menubar__dropdown" *ngIf="openMenu === menu.label">
-          <ng-container *ngFor="let item of menu.submenu; trackBy: trackMenuItem">
-            <hr *ngIf="item.type === 'separator'; else option" />
-            <ng-template #option>
-              <button type="button" (click)="runMenuItem(item)">{{ item.label }}</button>
-            </ng-template>
-          </ng-container>
-        </div>
-      </div>
-      <span class="menubar__schema" [title]="schemaFullPath || 'Esquema de la aplicación'">
-        Esquema: {{ schemaName }}
-      </span>
-      <span class="menubar__schema menubar__schema--config" [title]="configFullPath || 'Sin configuración abierta'">
-        Configuración: {{ configName }}
-      </span>
-    </nav>
     <wg-widget-generator
       *ngIf="schema; else loadingTpl"
       [schema]="schema"
@@ -84,7 +49,17 @@ const ENVIRONMENT_STORAGE_KEY = "widget-generator.fhirpath-environment";
       [applyEnabled]="isDesktop"
       [previewUrl]="desktopPreviewUrl"
       (applyConfig)="saveConfig($event)"
+      title=""
+      [showNew]="false"
     >
+      <!-- La barra de menús y la del generador son la misma -->
+      <ng-container ngProjectAs="[wgToolbarStart]">
+        <ng-container *ngTemplateOutlet="menubarTpl"></ng-container>
+      </ng-container>
+      <ng-container ngProjectAs="[wgToolbarEnd]">
+        <ng-container *ngTemplateOutlet="filesTpl"></ng-container>
+      </ng-container>
+
       <!--
         Vista previa del widget (panel central, arriba). Cuando esté disponible el
         integrador, descomenta esta plantilla y añade su módulo a AppModule:
@@ -125,7 +100,88 @@ const ENVIRONMENT_STORAGE_KEY = "widget-generator.fhirpath-environment";
       ></fpe-evaluator>
     </p-dialog>
 
+    <p-dialog
+      header="Ayuda"
+      [(visible)]="helpVisible"
+      [modal]="true"
+      [dismissableMask]="true"
+      [draggable]="false"
+      [maximizable]="true"
+      [style]="{ width: '860px', height: '600px' }"
+      [breakpoints]="{ '960px': '96vw' }"
+      contentStyleClass="app-help"
+    >
+      <app-help-manual></app-help-manual>
+    </p-dialog>
+
+    <p-dialog
+      header="Acerca de"
+      [(visible)]="aboutVisible"
+      [modal]="true"
+      [dismissableMask]="true"
+      [draggable]="false"
+      [resizable]="false"
+      [style]="{ width: '360px' }"
+    >
+      <div class="app-about">
+        <img src="assets/icon.svg" alt="" width="72" height="72" />
+        <h2>{{ appInfo.productName }}</h2>
+        <p>{{ appInfo.description }}</p>
+        <dl>
+          <dt>Versión</dt>
+          <dd>{{ appInfo.version }}</dd>
+          <dt>Autor</dt>
+          <dd>{{ author }}</dd>
+        </dl>
+      </div>
+    </p-dialog>
+
+    <ng-template #menubarTpl>
+      <nav class="menubar app-menubar" (click)="$event.stopPropagation()">
+        <div class="menubar__menu" *ngFor="let menu of menus; trackBy: trackMenu">
+          <button
+            type="button"
+            class="menubar__title"
+            [class.menubar__title--open]="openMenu === menu.label"
+            (click)="toggleMenu(menu.label)"
+            (mouseenter)="hoverMenu(menu.label)"
+          >
+            {{ menu.label }}
+          </button>
+          <div class="menubar__dropdown" *ngIf="openMenu === menu.label">
+            <ng-container *ngFor="let item of menu.submenu; trackBy: trackMenuItem">
+              <hr *ngIf="item.type === 'separator'; else option" />
+              <ng-template #option>
+                <button
+                  type="button"
+                  [attr.role]="item.type === 'checkbox' ? 'menuitemcheckbox' : null"
+                  [attr.aria-checked]="item.type === 'checkbox' ? !!item.checked : null"
+                  (click)="runMenuItem(item)"
+                >
+                  {{ item.label }}<i class="pi pi-check menubar__check" *ngIf="item.checked"></i>
+                </button>
+              </ng-template>
+            </ng-container>
+          </div>
+        </div>
+      </nav>
+    </ng-template>
+
+    <!-- Ficheros abiertos, al final de la barra -->
+    <ng-template #filesTpl>
+      <ng-container *ngIf="isDesktop">
+        <span class="app-file" [title]="schemaFullPath || 'Esquema de la aplicación'">
+          Esquema: {{ schemaName }}
+        </span>
+        <span class="app-file" [title]="configFullPath || 'Sin configuración abierta'">
+          Configuración: {{ configName }}
+        </span>
+      </ng-container>
+    </ng-template>
+
     <ng-template #loadingTpl>
+      <!-- También sin esquema, para poder cargar otro si este falla -->
+      <div class="app-bar"><ng-container *ngTemplateOutlet="menubarTpl"></ng-container></div>
       <p class="app-message" [class.app-message--error]="error">
         {{ error ?? "Cargando esquema…" }}
       </p>
@@ -138,6 +194,13 @@ export class AppComponent {
   /** true con la aplicación de escritorio: solo entonces se muestra Aplicar. */
   isDesktop = !!window.wgElectron;
   @ViewChild(WidgetGeneratorComponent) generator?: WidgetGeneratorComponent;
+  /** Nombre, descripción y versión de la aplicación, para Acerca de. */
+  readonly appInfo = desktopPackage;
+  readonly author = AUTHOR;
+  helpVisible = false;
+  aboutVisible = false;
+  /** Ver > Modo oscuro. Se recuerda en este navegador. */
+  isDark = loadDarkMode();
   /** Menú abierto de la barra (null si ninguno). */
   openMenu: string | null = null;
   /** Nombre del esquema que se está leyendo (solo el fichero). */
@@ -212,27 +275,52 @@ export class AppComponent {
     this.config = config;
   }
 
-  /** Barra de menús dentro de la ventana, como en json-map. Solo en la aplicación de escritorio. */
+  /** Barra de menús dentro de la ventana, como en json-map. En el navegador faltan las opciones de ficheros. */
   get menus(): DemoMenu[] {
-    if (!this.isDesktop) {
-      return [];
-    }
+    const newConfig: DemoMenuItem = { label: "Nueva configuración", click: () => this.generator?.newConfig() };
+    const darkMode: DemoMenuItem = {
+      label: "Modo oscuro",
+      type: "checkbox",
+      checked: this.isDark,
+      click: () => this.toggleDarkMode(),
+    };
     return [
       {
         label: "Archivo",
-        submenu: [
-          { label: "Cargar esquema…", click: () => window.wgElectron?.chooseSchema() },
-          { label: "Usar el esquema de la aplicación", click: () => window.wgElectron?.useDefaultSchema() },
-          { type: "separator" },
-          { label: "Abrir configuración…", click: () => window.wgElectron?.openConfig() },
-          { label: "Guardar y recargar", click: () => this.generator?.apply() },
-        ],
+        submenu: this.isDesktop
+          ? [
+              newConfig,
+              { label: "Abrir configuración…", click: () => window.wgElectron?.openConfig() },
+              { label: "Guardar y recargar", click: () => this.generator?.apply() },
+              { type: "separator" },
+              { label: "Cargar esquema…", click: () => window.wgElectron?.chooseSchema() },
+              { label: "Usar el esquema de la aplicación", click: () => window.wgElectron?.useDefaultSchema() },
+            ]
+          : [newConfig],
       },
       {
         label: "Ver",
-        submenu: [{ label: "Recargar vista previa", click: () => this.generator?.reloadPreview() }],
+        submenu: [
+          darkMode,
+          { type: "separator" },
+          { label: "Recargar vista previa", click: () => this.generator?.reloadPreview() },
+        ],
+      },
+      {
+        label: "Ayuda",
+        submenu: [
+          { label: "Ayuda general", click: () => (this.helpVisible = true) },
+          { type: "separator" },
+          { label: "Acerca de", click: () => (this.aboutVisible = true) },
+        ],
       },
     ];
+  }
+
+  toggleDarkMode(): void {
+    this.isDark = !this.isDark;
+    applyTheme(this.isDark);
+    saveDarkMode(this.isDark);
   }
 
   trackMenu(_: number, menu: DemoMenu): string {

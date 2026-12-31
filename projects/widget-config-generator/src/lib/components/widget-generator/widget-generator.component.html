@@ -1,6 +1,7 @@
 <div class="wg-shell">
   <header class="wg-toolbar">
-    <span class="wg-toolbar__title"><i class="pi pi-sliders-h"></i>{{ title }}</span>
+    <ng-content select="[wgToolbarStart]"></ng-content>
+    <span class="wg-toolbar__title" *ngIf="title"><i class="pi pi-sliders-h"></i>{{ title }}</span>
     <span class="wg-toolbar__spacer"></span>
     <button
       *ngIf="canApply"
@@ -27,6 +28,7 @@
       {{ issues.length ? issues.length + (issues.length === 1 ? ' error' : ' errores') : 'Configuración válida' }}
     </span>
     <button
+      *ngIf="showNew"
       pButton
       type="button"
       icon="pi pi-file"
@@ -35,6 +37,7 @@
       pTooltip="Empezar una configuración nueva"
       tooltipPosition="bottom"
       (click)="newConfig()"></button>
+    <ng-content select="[wgToolbarEnd]"></ng-content>
   </header>
 
   <div
